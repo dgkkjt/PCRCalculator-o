@@ -125,6 +125,30 @@ jobs:
           df -h .
           xcode-select -p
           xcrun --sdk macosx --show-sdk-version
+      - name: Install Unity on Mac
+        if: matrix.target == 'macos'
+        shell: bash
+        run: |
+          version="$(sed -n 's/^m_EditorVersion: //p' ProjectSettings/ProjectVersion.txt)"
+          changeset="$(sed -n 's/^m_EditorVersionWithRevision: .* (\([0-9a-f]*\))$/\1/p' ProjectSettings/ProjectVersion.txt)"
+          if [[ -z "$version" || -z "$changeset" ]]; then
+            echo "Could not read the Unity editor version and changeset" >&2
+            exit 1
+          fi
+          brew install unity-hub
+          for attempt in 1 2 3; do
+            if "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" -- --headless install \
+              --version "$version" --changeset "$changeset" --module mac-il2cpp \
+              --architecture x86_64 --childModules; then
+              exit 0
+            fi
+            if (( attempt == 3 )); then
+              echo "Unity installation failed after $attempt attempts" >&2
+              exit 1
+            fi
+            echo "Unity installation failed; retrying in $((attempt * 30)) seconds" >&2
+            sleep "$((attempt * 30))"
+          done
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
