@@ -125,6 +125,8 @@ jobs:
           df -h .
           xcode-select -p
           xcrun --sdk macosx --show-sdk-version
+      - uses: Unity-Technologies/setup-unity-cli@v1.1.0
+        if: matrix.target == 'macos'
       - name: Install Unity on Mac
         if: matrix.target == 'macos'
         shell: bash
@@ -135,11 +137,13 @@ jobs:
             echo "Could not read the Unity editor version and changeset" >&2
             exit 1
           fi
-          brew install unity-hub
           for attempt in 1 2 3; do
-            if "/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" -- --headless install \
-              --version "$version" --changeset "$changeset" --module mac-il2cpp \
-              --architecture x86_64 --childModules; then
+            retry_args=()
+            if (( attempt > 1 )); then
+              retry_args=(--force)
+            fi
+            if unity install "$version" --changeset "$changeset" --module mac-il2cpp \
+              --architecture x86_64 --child-modules --yes --accept-eula "${retry_args[@]}"; then
               exit 0
             fi
             if (( attempt == 3 )); then
