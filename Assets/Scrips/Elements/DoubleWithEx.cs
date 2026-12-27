@@ -183,6 +183,7 @@ namespace Elements
     public class DoubleWithEx : IComparable<DoubleWithEx>, IEquatable<DoubleWithEx>, IWithEx
     {
         private bool pure => min == max;
+        internal bool IsConstant => pure;
 
         public double ToDouble() => value;
         public long ToLong() => (long)value;
@@ -230,6 +231,17 @@ namespace Elements
             while (cachedSeed.Count <= n) cachedSeed.Add(rand.Range(0, 1000));
             return cachedSeed[n];
         }
+        internal static DoubleWithEx BinomialThousandths(int passingRolls, bool val, int order)
+        {
+            if (passingRolls == 0) return 0.0;
+            if (passingRolls == 1000) return 1.0;
+            return new DoubleWithEx(val ? 1 : 0, passingRolls / 1000.0,
+                root: _ => GetRandN(order) < passingRolls ? 1 : 0, min: 0, max: 1)
+            {
+                rnd = $"rnd:{order}:{passingRolls - 1}"
+            };
+        }
+
         public static DoubleWithEx Binomial(double p, bool val, string rnd, int order)
         {
             p = Math.Clamp(p, 0.0, 1.0);
@@ -478,18 +490,37 @@ namespace Elements
             return string.Empty;
         }
 
+        internal static int AppendSelection(StringBuilder sb, string select, int operand, int num)
+        {
+            // Keep a readable unary operation for older script evaluators.
+            if (select == "ReverseInt" || select == "ReverseLong")
+                sb.AppendFormat("ceil:{0}:{1}|", operand, select);
+            else if (select == "NonzeroTotal")
+                sb.AppendFormat("max:1:{0}:NonzeroTotal|", operand);
+            else if (select == "SetEnergy")
+            {
+                // Old readers evaluate both clamps and ignore the trailing marker.
+                sb.AppendFormat("min:{0}:{1}|max:0:{2}:SetEnergy|", UnitDefine.MAX_ENERGY, operand, num++);
+            }
+            else
+                sb.AppendFormat("{0}:{1}|", select, operand);
+            return num;
+        }
+
         public int ToExpression(StringBuilder sb, int hash, int num = 0)
         {
             if (this.hash == hash) return num;
             this.hash = hash;
             if (pure)
             {
-                sb.AppendFormat("pure:{0}|", value);
+                // Integer leaves can also occur inside a mixed damage expression.
+                bool wideInt = value == Math.Truncate(value) && (double)(float)value != value;
+                sb.AppendFormat(wideInt ? "pure:{0:R}:WideInt|" : "pure:{0:R}|", value);
             }
             else if (select != null)
             {
                 num = op1.ToExpression(sb, hash, num);
-                sb.AppendFormat("{0}:{1}|", select, op1.id);
+                num = AppendSelection(sb, select, op1.id, num);
             }
             else if (op != null)
             {

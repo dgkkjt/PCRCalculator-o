@@ -1771,7 +1771,7 @@ namespace Elements
 
         private LongWithEx accumulateDamage { get; set; }
 
-        private float skillStackValDmg { get; set; }
+        private double skillStackValDmg { get; set; }
 
         private float skillStackVal { get; set; }
 
@@ -2108,21 +2108,21 @@ namespace Elements
         public long AdditionalMagicDamageUpPercent { get; set; }
 
         public long MaxHpAfterPassive { get; set; }
-        public LongWithEx AtkZero => (Atk.Max(0) + getAdditionalBuffDictionary(BuffParamKind.ATK));
+        public LongWithEx AtkZero => BattleUtil.GetEffectiveParameter(Atk, getAdditionalBuffDictionary(BuffParamKind.ATK));
 
-        public LongWithEx MagicStrZero => (MagicStr.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_STR));
+        public LongWithEx MagicStrZero => BattleUtil.GetEffectiveParameter(MagicStr, getAdditionalBuffDictionary(BuffParamKind.MAGIC_STR));
 
-        public LongWithEx DefZero => (Def.Max(0) + getAdditionalBuffDictionary(BuffParamKind.DEF));
+        public LongWithEx DefZero => BattleUtil.GetEffectiveParameter(Def, getAdditionalBuffDictionary(BuffParamKind.DEF));
 
-        public LongWithEx MagicDefZero => (MagicDef.Max(0) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
+        public LongWithEx MagicDefZero => BattleUtil.GetEffectiveParameter(MagicDef, getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
 
-        public long DodgeZero => (long)(Math.Max(0, Dodge) + getAdditionalBuffDictionary(BuffParamKind.DODGE));
+        public long DodgeZero => BattleUtil.GetEffectiveParameter(Dodge, getAdditionalBuffDictionary(BuffParamKind.DODGE));
 
-        public long AccuracyZero => (long)(Math.Max(0, Accuracy) + getAdditionalBuffDictionary(BuffParamKind.ACCURACY));
+        public long AccuracyZero => BattleUtil.GetEffectiveParameter(Accuracy, getAdditionalBuffDictionary(BuffParamKind.ACCURACY));
 
-        public long PhysicalCriticalZero => (long)(Math.Max(0, PhysicalCritical) + getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
+        public long PhysicalCriticalZero => BattleUtil.GetEffectiveParameter(PhysicalCritical, getAdditionalBuffDictionary(BuffParamKind.PHYSICAL_CRITICAL));
 
-        public long MagicCriticalZero => (long)(Math.Max(0, MagicCritical) + getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
+        public long MagicCriticalZero => BattleUtil.GetEffectiveParameter(MagicCritical, getAdditionalBuffDictionary(BuffParamKind.MAGIC_CRITICAL));
 
         public long WaveHpRecoveryZero => Math.Max(0, WaveHpRecovery);
 
@@ -2156,13 +2156,13 @@ namespace Elements
             }
         }
 
-        public long LifeStealZero => (long)(Math.Max(0, LifeSteal) + getAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
+        public long LifeStealZero => BattleUtil.GetEffectiveParameter(LifeSteal, getAdditionalBuffDictionary(BuffParamKind.LIFE_STEAL));
 
         public long PhysicalPenetrateZero => Math.Max(0, PhysicalPenetrate);
 
         public long MagicPenetrateZero => Math.Max(0, MagicPenetrate);
 
-        public long HpRecoveryRateZero => Math.Max(0, HpRecoveryRate);
+        public long HpRecoveryRateZero => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, HpRecoveryRate));
 
         public long EnergyReduceRateZero => Math.Max(0, EnergyReduceRate);
 
@@ -2227,7 +2227,11 @@ namespace Elements
             private set
             {
                 energyjudged = false;
-                energy = value.Min(UnitDefine.MAX_ENERGY).Max(0f);
+#if DONT_USE_EX
+                energy = EnergyPrecision.Normalize(value, UnitDefine.MAX_ENERGY);
+#else
+                energy = value.Select(x => EnergyPrecision.Normalize(x, UnitDefine.MAX_ENERGY), "SetEnergy");
+#endif
                 if (!battleManager.skipping && unitUI != null)
                     unitUI.SetTP((float)energy / UnitDefine.MAX_ENERGY);
                 //this.energy = (float)Mathf.Min((float)UnitDefine.MAX_ENERGY, Mathf.Max(0.0f, value));
@@ -2816,31 +2820,54 @@ this.updateCurColor();
             //this.Atk = this.StartAtk = (int)Mathf.RoundToInt(baseData.Atk);
             //this.MagicStr = this.StartMagicStr = (int)Mathf.RoundToInt(baseData.Magic_str);
             //this.MagicDef = this.StartMagicDef = (int)Mathf.RoundToInt(baseData.Magic_def);
-            StartDef = (long)Mathf.RoundToInt(baseData.Def);
-            StartAtk = (long)Mathf.RoundToInt(baseData.Atk);
-            StartMagicStr = (long)Mathf.RoundToInt(baseData.Magic_str);
-            StartMagicDef = (long)Mathf.RoundToInt(baseData.Magic_def);
-            StartMaxHP = StartHpWithoutPassive = (long)Mathf.RoundToInt(baseData.RealHp);
+            StartDef = baseData.GetRoundedParameter(eParamType.DEF);
+            StartAtk = baseData.GetRoundedParameter(eParamType.ATK);
+            StartMagicStr = baseData.GetRoundedParameter(eParamType.MAGIC_ATK);
+            StartMagicDef = baseData.GetRoundedParameter(eParamType.MAGIC_DEF);
+            StartMaxHP = StartHpWithoutPassive = baseData.RealHp;
 
-            var baseHp = (long)Mathf.RoundToInt(baseData.Hp);
+            var baseHp = baseData.GetRoundedParameter(eParamType.HP);
             DefForDamagedEnergy = StartDef;
             MagicDefForDamagedEnergy = StartMagicDef;
 
             if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
             {
                 baseHp = baseDataForEnergyCalc.RealHp;
-                DefForDamagedEnergy = (int)baseDataForEnergyCalc.Def;
-                MagicDefForDamagedEnergy = (int)baseDataForEnergyCalc.Magic_def;
+                DefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.DEF);
+                MagicDefForDamagedEnergy = baseDataForEnergyCalc.GetTruncatedParameter(eParamType.MAGIC_DEF);
             }
 
             baseData += baseDataEX;
 
-            Def = Mathf.RoundToInt(baseData.Def);
-            Atk = Mathf.RoundToInt(baseData.Atk);
-            MagicStr = Mathf.RoundToInt(baseData.Magic_str);
-            MagicDef = Mathf.RoundToInt(baseData.Magic_def);
+            Def = baseData.GetRoundedParameter(eParamType.DEF);
+            Atk = baseData.GetRoundedParameter(eParamType.ATK);
+            MagicStr = baseData.GetRoundedParameter(eParamType.MAGIC_ATK);
+            MagicDef = baseData.GetRoundedParameter(eParamType.MAGIC_DEF);
 
-            if (UnitId >= 300000 && UnitId <= 399999)
+            var battleData = MyGameCtrl.Instance.tempData;
+            long requestedEnemyHp = 0;
+            bool hasRequestedEnemyHp = battleData.isGuildBattle && enemyId > 0 &&
+                battleData.bossHpOverrides != null &&
+                battleData.bossHpOverrides.TryGetValue(enemyId, out requestedEnemyHp);
+            if (hasRequestedEnemyHp)
+            {
+                if (requestedEnemyHp < 0)
+                    throw new InvalidOperationException($"BossHpByEnemyId[{enemyId}] 不能小于 0。");
+                if (requestedEnemyHp > baseData.RealHp)
+                {
+                    StartMaxHP = StartHpWithoutPassive = requestedEnemyHp;
+                    MaxHp = MaxHpAfterPassive = requestedEnemyHp;
+                    Hp = requestedEnemyHp;
+                }
+                else
+                {
+                    MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
+                    Hp = requestedEnemyHp;
+                }
+                if (requestedEnemyHp == 0)
+                    IsDead = true;
+            }
+            else if (UnitId >= 300000 && UnitId <= 399999)
             {
                 var data = MyGameCtrl.Instance.tempData.SettingData.GetCurrentPlayerGroup();
                 if (MyGameCtrl.Instance.tempData.isGuildEnemyViolent)
@@ -2852,10 +2879,10 @@ this.updateCurColor();
                 {
                     MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
                     Hp = data.playerSetingHP;
-                } else if (baseData.RealHp != baseData.Hp)
+                } else if (baseData.RealHp != baseData.CurrentHp)
                 {
                     MaxHp = MaxHpAfterPassive = (long)baseData.RealHp;
-                    Hp = (long)baseData.Hp;
+                    Hp = baseData.CurrentHp;
                 }
                 else
                     Hp = (long)(MaxHp = MaxHpAfterPassive = (long)baseData.RealHp);
@@ -2872,18 +2899,18 @@ this.updateCurColor();
                 Level = MainManager.Instance.PlayerSetting.playerLevel;
             }*/
 
-            WaveHpRecovery = StartWaveHpRecovery = Mathf.RoundToInt(baseData.Wave_hp_recovery);
-            WaveEnergyRecovery = StartWaveEnergyRecovery = Mathf.RoundToInt(baseData.Wave_energy_recovery);
-            PhysicalCritical = StartPhysicalCritical = Mathf.RoundToInt(baseData.Physical_critical);
-            MagicCritical = StartMagicCritical = Mathf.RoundToInt(baseData.Magic_critical);
-            Dodge = StartDodge = Mathf.RoundToInt(baseData.Dodge);
-            Accuracy = StartAccuracy = Mathf.RoundToInt(baseData.Accuracy);
-            LifeSteal = StartLifeSteal = Mathf.RoundToInt(baseData.Life_steal);
-            PhysicalPenetrate = StartPhysicalPenetrate = Mathf.RoundToInt(baseData.Physical_penetrate);
-            MagicPenetrate = StartMagicPenetrate = Mathf.RoundToInt(baseData.Magic_penetrate);
-            EnergyRecoveryRate = StartEnergyRecoveryRate = Mathf.RoundToInt(baseData.Energy_recovery_rate);
-            HpRecoveryRate = StartHpRecoveryRate = Mathf.RoundToInt(baseData.Hp_recovery_rate);
-            EnergyReduceRate = StartEnergyReduceRate = Mathf.RoundToInt(baseData.Enerey_reduce_rate);
+            WaveHpRecovery = StartWaveHpRecovery = baseData.GetRoundedParameter(eParamType.WAVE_HP_RECOVERY);
+            WaveEnergyRecovery = StartWaveEnergyRecovery = baseData.GetRoundedParameter(eParamType.WAVE_ENERGY_RECOVERY);
+            PhysicalCritical = StartPhysicalCritical = baseData.GetRoundedParameter(eParamType.PHYSICAL_CRITICAL);
+            MagicCritical = StartMagicCritical = baseData.GetRoundedParameter(eParamType.MAGIC_CRITICAL);
+            Dodge = StartDodge = baseData.GetRoundedParameter(eParamType.DODGE);
+            Accuracy = StartAccuracy = baseData.GetRoundedParameter(eParamType.ACCURACY);
+            LifeSteal = StartLifeSteal = baseData.GetRoundedParameter(eParamType.LIFE_STEAL);
+            PhysicalPenetrate = StartPhysicalPenetrate = baseData.GetRoundedParameter(eParamType.PHYSICAL_PENETRATE);
+            MagicPenetrate = StartMagicPenetrate = baseData.GetRoundedParameter(eParamType.MAGIC_PENETRATE);
+            EnergyRecoveryRate = StartEnergyRecoveryRate = baseData.GetRoundedParameter(eParamType.ENERGY_RECOVERY_RATE);
+            HpRecoveryRate = StartHpRecoveryRate = baseData.GetRoundedParameter(eParamType.HP_RECOVERY_RATE);
+            EnergyReduceRate = StartEnergyReduceRate = baseData.GetRoundedParameter(eParamType.ENERGY_REDUCE_RATE);
             PhysicalCriticalDamageRate = StartPhysicalCriticalDamageRate = 100;
             MagicCriticalDamageRate = StartMagicCriticalDamageRate = 100;
 
@@ -2907,15 +2934,15 @@ this.updateCurColor();
             if (IsBoss)
                 skillStackValDmg = 0; // guess this for initialize undecompilizable
             else if (_data.EnemyData != null && _data.EnemyData.virtual_hp != 0)
-                    skillStackValDmg = 1000f / _data.EnemyData.virtual_hp;
+                skillStackValDmg = 1000d / _data.EnemyData.virtual_hp;
             else
-                skillStackValDmg = 1000f / baseHp;
+                skillStackValDmg = baseHp == 0 ? double.PositiveInfinity : 1000d / baseHp;
             //卡rank相关tp获取惩罚……
             if (UnitId < 200000) // 看起来小精灵和分身不吃
             {
                 int promotionLevel = unitData_my.rank;
                 double num5 = BattleManager.CalcPlayerDamageTpReduceRate(promotionLevel);
-                skillStackValDmg = (float)skillStackValDmg * (float)num5;
+                skillStackValDmg *= num5;
             }
 
             switch (UnitUtility.GetUnitPosType((int)_data.MasterData.SearchAreaWidth))
@@ -4501,7 +4528,7 @@ this.updateCurColor();
             bool flag = (long)this.Hp < (long)this.MaxHp && (int)this.WaveHpRecovery > 0;
             if (flag)
                 this.SetRecovery((int)((double)(int)this.WaveHpRecoveryZero * (double)num), UnitCtrl.eInhibitHealType.NO_EFFECT, this);
-            if ((double)this.Energy >= (double)UnitDefine.MAX_ENERGY || (int)this.WaveEnergyRecovery <= 0)
+            if (EnergyPrecision.IsFull(this.Energy) || (int)this.WaveEnergyRecovery <= 0)
                 return;
             if (flag)
                 this.StartCoroutine(this.waitCargeEnergy(_recoveryRate));
@@ -4521,7 +4548,7 @@ this.updateCurColor();
                 bool flag = (long)_source.Hp < _source.MaxHp && _source.WaveHpRecovery > 0;
                 if (flag)
                     _source.SetRecovery((int)_source.WaveHpRecoveryZero, eInhibitHealType.NO_EFFECT, _source);
-                if ((double)_source.Energy < UnitDefine.MAX_ENERGY && _source.WaveEnergyRecovery > 0)
+                if (!EnergyPrecision.IsFull(_source.Energy) && _source.WaveEnergyRecovery > 0)
                 {
                     if (flag)
                         yield return new WaitForSeconds(0.45f);
@@ -5974,7 +6001,7 @@ this.updateCurColor();
         {
             double num = 1.0;
             num = getSpeed();
-            return Math.Max(0.0, num + calcOverlapSpeed());
+            return (float)Math.Max(0.1f, num + calcOverlapSpeed());
         }
         private double calcOverlapSpeed()
         {
@@ -9971,7 +9998,7 @@ this.updateCurColor();
                 {
                     num *= _skill.AweValue;
                 }
-                ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, num * skillStackValDmg * battleManager.DodgeTPRecoverRatio, _hasEffect: false, this, _hasNumberEffect: false, eEffectType.COMMON, _useRecoveryRate: true, _isRegenerate: false, _energyChargeMultiple);
+                ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num, skillStackValDmg) * battleManager.DodgeTPRecoverRatio, _hasEffect: false, this, _hasNumberEffect: false, eEffectType.COMMON, _useRecoveryRate: true, _isRegenerate: false, _energyChargeMultiple, damageSkill: _skill);
             }
         }
 
@@ -10056,47 +10083,50 @@ this.updateCurColor();
           bool _energyAdd = true,
           Action _onDefeat = null,
           bool _noMotion = false,
-          float _damageWeight = 1f,
-          float _damageWeightSum = 1f,
+          double _damageWeight = 1f,
+          double _damageWeightSum = 1f,
           Func<int, double, int> _upperLimitFunc = null,
           double _energyChargeMultiple = 1f,
           Dictionary<eStateIconType, List<UnitCtrl>> _usedChargeEnergyByReceiveDamage = null,
           Action<string> callBack = null)
         {
-            bool _critical = false;
             var data = new RandomData(_damageData.Source, this, _actionId, 0, _damageData.CriticalRate);
-            double random = BattleManager.Random(0.0f, 1f,
-                ref data);
+            float random = BattleManager.Random(0.0f, 1f, ref data);
+            bool criticalRandomOverridden = false;
             if (MyGameCtrl.Instance.tempData.isGuildBattle &&(MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_player && IsOther || MyGameCtrl.Instance.tempData.randomData.ForceNoCritical_enemy && !IsOther))
+            {
                 random = 1;
+                criticalRandomOverridden = true;
+            }
             if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.ForceCritical_player && IsOther)
+            {
                 random = 0;
+                criticalRandomOverridden = true;
+            }
             //start add
             if (MyGameCtrl.Instance.tempData.isGuildBattle && MyGameCtrl.Instance.tempData.randomData.TryJudgeRandomSpecialSetting(_damageData.Source, this, _skill, eActionType.ATTACK, BattleHeaderController.CurrentFrameCount, out float fix))
             {
                 random = fix;
+                criticalRandomOverridden = true;
             }
 
-            if (random <= _damageData.CriticalRate && _damageData.CriticalDamageRate != 0.0)
-                _critical = true;
-            bool flag = false;
+            bool _critical;
             if (_damageData.ActionType == eActionType.ATTACK)
             {
-                if (_damageData.DamageType == DamageData.eDamageType.ATK && IsAbnormalState(eAbnormalState.LOG_ATK_BARRIR))
-                    flag = true;
-                else if (_damageData.DamageType == DamageData.eDamageType.MGC && IsAbnormalState(eAbnormalState.LOG_MGC_BARRIR))
-                    flag = true;
-                else if (IsAbnormalState(eAbnormalState.LOG_ALL_BARRIR))
-                    flag = true;
+                // SetDamageImpl uses the pre-rolled segment for attack damage.
+                _critical = _damageData.IsLogBarrierCritical;
             }
-
-            if (flag) _critical = _damageData.IsLogBarrierCritical;
-            else if (_damageData.CriticalDamageRate != 0.0)
+            else if (BattleUtil.HasCriticalMultiplier(_damageData.CriticalDamageRate))
             {
-                _damageData.critVar = DoubleWithEx.Binomial(_damageData.CriticalRate, _critical,
-                    $"rnd:{data.id}:{(int) (_damageData.CriticalRate * 1000)}", data.id);
+                _critical = BattleUtil.IsCritical(random, _damageData.CriticalRate, criticalRandomOverridden);
+                _damageData.critVar = BattleUtil.CriticalVariable(_damageData.CriticalRate, _critical,
+                    criticalRandomOverridden, data.id);
             }
-            else _damageData.critVar = 0f;
+            else
+            {
+                _critical = false;
+                _damageData.critVar = 0f;
+            }
 
             var num1 = SetDamageImpl(_damageData, _byAttack, _onDamageHit, _hasEffect, _skill, _energyAdd,
                 _critical, _onDefeat, _noMotion, _upperLimitFunc, _energyChargeMultiple, _actionId, callBack, out bool isHit);
@@ -10142,15 +10172,15 @@ this.updateCurColor();
                 if (lifeSteal > 0)
                 {
                     var num2 = num1 * lifeSteal / (lifeSteal + Level + 100);
-                    var num3 = 0;
+                    long num3 = 0;
                     if (num2 != 0)
                     {   //_damageData.Source.SetRecovery(num2, _damageData.DamageType == DamageData.eDamageType.MGC ? UnitCtrl.eInhibitHealType.MAGIC : UnitCtrl.eInhibitHealType.PHYSICS, _damageData.Source, false, _isUnionBurstLifeSteal: this.battleManager.BlackOutUnitList.Contains(_damageData.Source));
                         if (flag3)
                         {
-                            num3 = BattleUtil.DoubleToIntReverseTruncate((double)num2 * (double)skillLifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
-                            num2 = BattleUtil.DoubleToIntReverseTruncate((double)num2 * (double)_damageData.LifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
+                            num3 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)skillLifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
+                            num2 = BattleUtil.DoubleToLongReverseTruncate((double)num2 * (double)_damageData.LifeSteal / (double)(_damageData.LifeSteal + skillLifeSteal));
                         }
-                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, GetHealDownValue(_damageData.Source), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source));
+                        _damageData.Source.SetRecovery(num2, num3, _damageData.DamageType == DamageData.eDamageType.MGC ? eInhibitHealType.MAGIC : eInhibitHealType.PHYSICS, _damageData.Source, GetHealDownValue(_damageData.Source), false, _isUnionBurstLifeSteal: battleManager.BlackOutUnitList.Contains(_damageData.Source), isLifeSteal: true, damageSkill: _skill);
                     }
                 }
             }
@@ -10934,12 +10964,11 @@ this.updateCurColor();
             {
                 if (MainManager.Instance.PlayerSetting.tpCalculationChanged)
                 {
-                    var energy = BattleUtil.DoubleToInt(b * (skillStackValDmg * 1000.0)) / 1000f;
-                    // XXX: 这里删除了slipdamage项，因为其似乎是对受击tp限制的废弃案
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, false, this, false, eEffectType.COMMON, true, false, _energyChargeMultiple);
+                    var energy = BattleUtil.DamageEnergy(b, skillStackValDmg);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, energy, false, this, false, eEffectType.COMMON, true, false, _energyChargeMultiple, damageSkill: _skill, isSlipDamage: _damageData.IsSlipDamage);
                 }
                 else
-                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, num5 * (float)skillStackValDmg, _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple);
+                    ChargeEnergy(eSetEnergyType.BY_SET_DAMAGE, BattleUtil.DamageEnergy(num5, skillStackValDmg), _source: this, _hasNumberEffect: false, _multipleValue: _energyChargeMultiple, damageSkill: _skill, isSlipDamage: _damageData.IsSlipDamage);
             }
 
             if (num5 <= 0.0 && _damageData.ActionType == eActionType.FORCE_HP_CHANGE)
@@ -11747,8 +11776,6 @@ this.updateCurColor();
           LongWithEx _valueSkillLifeSteal,
           eInhibitHealType _inhibitHealType,
           UnitCtrl _source,
-          // bool _isLifeSteal,
-          // Skill _skill,
           double _healDownValue = 1f,
           bool _isEffect = true,
           bool _isRevival = false,
@@ -11757,11 +11784,12 @@ this.updateCurColor();
           bool _useNumberEffect = true,
           BasePartsData _target = null,
           bool _releaseToad = false,
-          Action<string> action = null)
+          Action<string> action = null,
+          bool isLifeSteal = false,
+          Skill damageSkill = null)
         {
             if (_target == null)
                 _target = GetFirstParts(true);
-            _value = BattleUtil.DoubleToInt(_healDownValue * _value);
             if ((IsDead || (long) Hp <= 0.0) && !_isRevival || IsClanBattleOrSekaiEnemy)
             {
                 this.battleLog.AppendBattleLog(eBattleLogType.MISS, 8, 0L, 0L, 0, 0, JELADBAMFKH: _source, LIMEKPEENOB: this);
@@ -11775,8 +11803,7 @@ this.updateCurColor();
                 num = Math.Min(GetAbnormalStateMainValue(eAbnormalStateCategory.DECREASE_HEAL), 1.0);
             }
 
-            _value = BattleUtil.DoubleToInt(_healDownValue * (1f - num) * _value);
-            _valueSkillLifeSteal = BattleUtil.DoubleToInt(_healDownValue * (1f - num) * (double)_valueSkillLifeSteal);
+            BattleUtil.ScaleRecovery(ref _value, ref _valueSkillLifeSteal, _healDownValue, num);
 
             if (IsAbnormalState(eAbnormalState.INHIBIT_HEAL) && _inhibitHealType != eInhibitHealType.NO_EFFECT)
             {
@@ -11785,7 +11812,7 @@ this.updateCurColor();
                 DamageData _damageData = new DamageData
                 {
                     Target = GetFirstParts((bool)(Object)this),
-                    Damage = BattleUtil.DoubleToInt(GetAbnormalStateMainValue(eAbnormalStateCategory.INHIBIT_HEAL) * (double)(_value + _valueSkillLifeSteal)),
+                    Damage = BattleUtil.DoubleToLong(GetAbnormalStateMainValue(eAbnormalStateCategory.INHIBIT_HEAL) * (_value + _valueSkillLifeSteal)),
                     DamageType = DamageData.eDamageType.NONE,
                     Source = GetCategoryDataSafe(eAbnormalStateCategory.INHIBIT_HEAL).Source,
                     DamageNumMagic = _inhibitHealType == eInhibitHealType.MAGIC,
@@ -11801,7 +11828,17 @@ this.updateCurColor();
             {
                 if (_releaseToad && ToadDatas.Count > 0 && ToadDatas[0].ReleaseByHeal)
                     ToadDatas[0].Enable = false;
-                _value += _valueSkillLifeSteal;
+                if (isLifeSteal)
+                {
+                    var tiers = MainManager.Instance.databaseCache.lifeStealAttenuation;
+                    if (tiers != null && tiers.Length > 0 && (tiers.Length > 1 || tiers[0].correction_value != 1d))
+                    {
+                        LongWithEx previous = damageSkill == null ? 0 : damageSkill.PreviousDrain(_value);
+                        _value = BattleUtil.DoubleToLongReverseTruncate(BattleUtil.ApplyRecoveryAttenuation(
+                            tiers, (DoubleWithEx)previous, (DoubleWithEx)_value));
+                    }
+                }
+                _value = IsAbnormalState(eAbnormalState.DISABLE_HEAL) ? 0 : _value + _valueSkillLifeSteal;
                 Hp = (Hp + _value);
                 BattleLogIntreface battleLog = this.battleLog;
                 UnitCtrl unitCtrl1 = _source;
@@ -11921,11 +11958,9 @@ this.updateCurColor();
 
         private bool wasChargeByAtk = false;
 
-        public void ChargeEnergy( // accmulate damage energy todo
+        public void ChargeEnergy(
           eSetEnergyType _setEnergyType,
           DoubleWithEx _energy,
-        //   bool _slipDamage,
-        //   Skill _skill,
           bool _hasEffect = false,
           UnitCtrl _source = null,
           bool _hasNumberEffect = true,
@@ -11933,7 +11968,9 @@ this.updateCurColor();
           bool _useRecoveryRate = true,
           bool _isRegenerate = false,
           double _multipleValue = 1f,
-          Action<string> action = null)
+          Action<string> action = null,
+          Skill damageSkill = null,
+          bool isSlipDamage = false)
         {
             if (IsAbnormalState(eAbnormalState.FEAR) && (_setEnergyType == eSetEnergyType.BY_ATK || _setEnergyType == eSetEnergyType.KILL_BONUS))
                 return;
@@ -11955,27 +11992,14 @@ this.updateCurColor();
                     wasChargeByAtk = true;
                 }
             }
-            else if (_setEnergyType == eSetEnergyType.BY_SET_DAMAGE)
+            if (_setEnergyType == eSetEnergyType.BY_SET_DAMAGE)
             {
-                // TODO fix
-                // double value = 0.0;
-                // double accumulatedValue = 0.0;
-
-                // if (_skill != null && !_slipDamage && _skill.UseAccumulatedDamage)
-                // {
-                //     var accumulatedTpRecoveryDict = _skill.AccumulatedTpRecovery;
-                //     if (accumulatedTpRecoveryDict != null)
-                //     {
-                //         // 获取当前单位的累积 TP 恢复值
-                //         accumulatedTpRecoveryDict.TryGetValue(this.unitActionController, out value);
-
-                //         // 更新累积 TP 恢复值
-                //         accumulatedTpRecoveryDict[this.unitActionController] = num + value;
-
-                //         accumulatedValue = value;
-                //     }
-                // }
-                // num = BattleUtil.CalcAttenuationForEnergy(accumulatedValue, num, 0);
+                var tiers = MainManager.Instance.databaseCache.tpRecoveryAttenuation;
+                if (tiers != null && tiers.Length > 0 && (tiers.Length > 1 || tiers[0].correction_value != 1d))
+                {
+                    DoubleWithEx previous = damageSkill == null || isSlipDamage ? 0d : damageSkill.PreviousTp(this, num);
+                    num = BattleUtil.ApplyRecoveryAttenuation(tiers, previous, num);
+                }
             }
             if (_hasNumberEffect && !battleManager.skipping)
             {
@@ -14817,7 +14841,7 @@ this.updateCurColor();
 
         public eConsumeResult ConsumeEnergy()
         {
-            if ((double)Energy < 1000.0)
+            if (!EnergyPrecision.IsFull(Energy))
                 return eConsumeResult.FAILED;
             double energy = (double)(0.0 + 1000.0 * EnergyReduceRateZero / 100.0);
             if (!unitActionController.Skill1IsChargeTime)
@@ -14842,7 +14866,7 @@ this.updateCurColor();
 
         public eConsumeResult ConsumeEnergySimulate()
         {
-            if ((double)Energy < 1000.0)
+            if (!EnergyPrecision.IsFull(Energy))
                 return eConsumeResult.FAILED;
             if (!unitActionController.Skill1IsChargeTime)
                 return eConsumeResult.SKILL_OK;
@@ -14987,7 +15011,7 @@ this.updateCurColor();
         {
             get
             {
-                if (!((double)Energy >= 1000.0)) return false;
+                if (!EnergyPrecision.IsFull(Energy)) return false;
 
                 if ((battleManager.BattleCategory == eBattleCategory.DUNGEON ||
                      battleManager.BattleCategory == eBattleCategory.TOWER ||
@@ -15096,7 +15120,7 @@ this.updateCurColor();
         {
             get
             {
-                return (Math.Max(0, this.DefForDamagedEnergy) + this.getAdditionalBuffDictionary(UnitCtrl.BuffParamKind.DEF));
+                return BattleUtil.GetEffectiveParameter(DefForDamagedEnergy, getAdditionalBuffDictionary(BuffParamKind.DEF));
             }
         }
 
@@ -15106,7 +15130,7 @@ this.updateCurColor();
         {
             get
             {
-                return (Math.Max(0, this.MagicDefForDamagedEnergy) + this.getAdditionalBuffDictionary(UnitCtrl.BuffParamKind.MAGIC_DEF));
+                return BattleUtil.GetEffectiveParameter(MagicDefForDamagedEnergy, getAdditionalBuffDictionary(BuffParamKind.MAGIC_DEF));
             }
         }
 

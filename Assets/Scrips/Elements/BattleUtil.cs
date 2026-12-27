@@ -13,14 +13,59 @@ namespace Elements
 {
   public class BattleUtil
   {
-    public static float GetCriticalRate(float critical, int level, int targetLevel) => (float)(critical * 0.0500000007450581 * (level / (double)targetLevel) * 0.00999999977648258);
+    internal const long MaxBattleParameter = 2_000_000_000L;
+
+    internal static LongWithEx GetEffectiveParameter(LongWithEx baseValue, LongWithEx additionalBuff) =>
+        (baseValue.Max(0) + additionalBuff).Min(MaxBattleParameter);
+
+    // The segment selector is truncated, while any negative value guarantees all hits.
+    internal static bool GuaranteedCriticalSegment(double selector, int index) =>
+        selector < 0d || (int)selector == index + 1;
+
+    public static float GetCriticalRate(float critical, int level, int targetLevel)
+        => critical * 0.05f * ((float)level / targetLevel) * 0.01f;
+
+    internal static bool HasCriticalMultiplier(double multiplier)
+        => !Approximately(multiplier, 0d);
+
+    internal static bool IsCritical(float roll, float rate, bool overridden = false)
+        => overridden ? roll == 0f
+            : rate > 0f && !Approximately(rate, 0f) && LessThanOrApproximately(roll, rate);
+
+    public static int CriticalRollCount(float rate)
+    {
+        if (!IsCritical(0f, rate))
+            return 0;
+        if (IsCritical(999 / 1000f, rate))
+            return 1000;
+
+        // BattleManager.Random returns the integer draw divided by 1000f.
+        int start = 1, end = 999;
+        while (start < end)
+        {
+            int roll = start + (end - start) / 2;
+            if (IsCritical(roll / 1000f, rate))
+                start = roll + 1;
+            else
+                end = roll;
+        }
+        return start;
+    }
+
+    internal static DoubleWithEx CriticalVariable(float rate, bool critical, bool overridden, int randomId)
+#if DONT_USE_EX
+        => critical ? 1.0 : 0.0;
+#else
+        => overridden ? (DoubleWithEx)(critical ? 1.0 : 0.0)
+            : DoubleWithEx.BinomialThousandths(CriticalRollCount(rate), critical, randomId);
+#endif
 
     public static float GetDodgeByLevelDiff(int level, BasePartsData _target)
     {
       float ret = 1.0f;
       if (!_target.Owner.IsBoss)
       {
-        ret = (float)(1.0 - Mathf.Max(_target.GetLevel() - level, 0.0f) / 100.0);
+        ret = 1f - Mathf.Max(_target.GetLevel() - level, 0f) / 100f;
       }
       return ret;
     }
@@ -120,10 +165,10 @@ namespace Elements
     {
       if (_num >= 0.0)
       {
-        long num = Mathf.CeilToInt((float)_num);
+        long num = (long)System.Math.Ceiling(_num);
         return Approximately(_num, num) ? num : (long)_num;
       }
-      long num1 = Mathf.FloorToInt((float)_num);
+      long num1 = (long)System.Math.Floor(_num);
       return Approximately(_num, num1) ? num1 : (long)_num;
     }
 
@@ -141,25 +186,26 @@ namespace Elements
     }
     public static int DoubleToIntReverseTruncate(double _num)
     {
-      int num = (int)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? Mathf.FloorToInt((float)_num) : Mathf.CeilToInt((float)_num);
+      int whole = (int)_num;
+      if (Approximately(whole, _num)) return whole;
+      return (int)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
     }
+
     public static long DoubleToLongReverseTruncate(double _num)
     {
-      long num = (long)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? Mathf.FloorToInt((float)_num) : Mathf.CeilToInt((float)_num);
+      long whole = (long)_num;
+      if (Approximately(whole, _num)) return whole;
+      return (long)(_num < 0d ? System.Math.Floor(_num) : System.Math.Ceiling(_num));
+    }
+
+    public static DoubleWithEx ReverseTruncateParameter(DoubleWithEx value)
+    {
+      return value.Select(x => DoubleToIntReverseTruncate(x), "ReverseInt");
     }
 
     public static LongWithEx DoubleToLongReverseTruncate(DoubleWithEx _num)
     {
-      long num = (long)_num;
-      if (Approximately(num, _num))
-        return num;
-      return _num <= 0.0 ? (LongWithEx)_num.Floor() : (LongWithEx)_num.Ceil();
+      return (LongWithEx)_num.Select(x => DoubleToLongReverseTruncate(x), "ReverseLong");
     }
 
     public static float FloatToPerMille(float _value)
@@ -167,9 +213,62 @@ namespace Elements
       return (float)FloatToInt(_value * 1000f) / 1000f;
     }
 
-    public static float DoubleToPerMille(double _value)
+    internal static DoubleWithEx DamageEnergy(DoubleWithEx damage, double ratio)
     {
-      return (float)DoubleToInt(_value * 1000.0) / 1000f;
+      // Zero-HP virtual enemies use Infinity in existing data. Keep the legacy
+      // saturated gain finite so that a zero skill multiplier still gives zero.
+      if (double.IsPositiveInfinity(ratio))
+        return (double)damage > 0d ? int.MaxValue / 1000d : (double)damage < 0d ? int.MinValue / 1000d : 0d;
+      return damage * ratio;
+    }
+
+    internal static void ScaleRecovery(ref LongWithEx amount, ref LongWithEx skillDrain,
+        double sourceFactor, double targetReduction)
+    {
+      double factor = sourceFactor * (1d - targetReduction);
+      amount = DoubleToLong(factor * amount);
+      skillDrain = DoubleToLong(factor * skillDrain);
+    }
+
+    // The -1 row is the overflow rate. Split only this gain across ascending thresholds.
+    public static DoubleWithEx ApplyRecoveryAttenuation(PCRCaculator.SQL.RecoveryAttenuation[] tiers,
+        DoubleWithEx previous, DoubleWithEx amount)
+    {
+      if (tiers == null || tiers.Length == 0 || tiers[0].limit_value != -1) return amount;
+      if (tiers.Length == 1) return tiers[0].correction_value == 1d ? amount : amount * tiers[0].correction_value;
+#if !DONT_USE_EX
+      if (!previous.IsConstant || !amount.IsConstant)
+      {
+        // Keep the running sum in the same expression graph as the gain.
+        DoubleWithEx result = 0d;
+        for (int i = 1; i < tiers.Length; i++)
+        {
+          double limit = tiers[i].limit_value;
+          var portion = (previous + amount).Min(limit) - previous.Min(limit);
+          result += portion * tiers[i].correction_value;
+          previous += portion;
+          amount -= portion;
+        }
+        return result + amount * tiers[0].correction_value;
+      }
+#endif
+      double used = previous, remaining = amount, total = 0d;
+      for (int i = 1; i < tiers.Length; i++)
+      {
+        var tier = tiers[i];
+        if (tier.limit_value <= used) continue;
+        if (used + remaining < tier.limit_value) return total + remaining * tier.correction_value;
+        double portion = tier.limit_value - used;
+        total += portion * tier.correction_value;
+        remaining -= portion;
+        used = tier.limit_value;
+      }
+      return total + remaining * tiers[0].correction_value;
+    }
+
+    public static double DoubleToPerMille(double _value)
+    {
+      return DoubleToLong(_value * 1000d) / 1000d;
     }
     public static FloatWithEx FloatToIntReverseTruncate(FloatWithEx _num)
     {
