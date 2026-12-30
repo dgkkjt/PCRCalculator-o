@@ -556,7 +556,7 @@ namespace UnityEngine
                     else if (fieldType.IsSubclassOf(typeof(UnityEngine.Object)))
                     {
                         var useLightweightEffectPrefab =
-                            type == typeof(NormalSkillEffect) &&
+                            (type == typeof(NormalSkillEffect) || type == typeof(PrefabWithTime)) &&
                             fieldType == typeof(GameObject) &&
                             (name == nameof(NormalSkillEffect.Prefab) ||
                              name == nameof(NormalSkillEffect.PrefabLeft));

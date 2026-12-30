@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.ContinuousAttackAction
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -31,7 +25,6 @@ namespace Elements
       Dictionary<int, bool> _enabledChildAction,
       ValueDictionary _valueDictionary)
     {
-            throw new Exception($"这个类鸽了！");
       base.ExecAction(_source, _target, _num, _sourceActionController, _skill, _starttime, _enabledChildAction, _valueDictionary);
       _sourceActionController.AppendCoroutine(updateContinuousAttack(_target, _skill, _source, _sourceActionController, ActionDetail2 == 0 ? null : _skill.ActionParameters.Find(e => e.ActionId == ActionDetail2)), ePauseType.SYSTEM, _skill.BlackOutTime > 0.0 ? _source : null);
     }
@@ -58,7 +51,7 @@ namespace Elements
       while (true)
       {
         time += _source.DeltaTimeForPause;
-        if (time - (double) lastAttacktime > (double) continuousAttackAction.Value[eValueNumber.VALUE_1])
+        if (time - lastAttacktime > (double) continuousAttackAction.Value[eValueNumber.VALUE_1])
         {
           if ((long) _target.Owner.Hp > 0L)
           {
@@ -189,7 +182,7 @@ label_18:
       _source.SetState(UnitCtrl.ActionState.IDLE);
     }
 
-    public override void SetLevel(float _level)
+    public override void SetLevel(int _level)
     {
       base.SetLevel(_level);
       Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

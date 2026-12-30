@@ -1,15 +1,17 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.ActionParameter
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using ActionParameterSerializer;
 using Elements.Battle;
 using PCRCaculator.Guild;
 using UnityEngine;
+
+#if DONT_USE_EX
+using LimitAmount = System.Int64;
+using ReductionAmount = System.Double;
+#else
+using LimitAmount = Elements.LongWithEx;
+using ReductionAmount = Elements.DoubleWithEx;
+#endif
 
 namespace Elements
 {
@@ -74,6 +76,7 @@ namespace Elements
         public int ActionDetail3 { get; set; }
 
         public int ActionId { get; set; }
+        public int SourceFieldIndex { get; set; } = -1;
 
         public List<BasePartsData> TargetList { get; set; }
 
@@ -142,30 +145,30 @@ namespace Elements
             new Dictionary<eStateIconType, List<UnitCtrl>>();
 
 
-        public Dictionary<BasePartsData, long> LimitDamageDictionaryAtk { get; set; } =
-            new Dictionary<BasePartsData, long>();
+        public Dictionary<BasePartsData, LimitAmount> LimitDamageDictionaryAtk { get; set; } =
+            new Dictionary<BasePartsData, LimitAmount>();
 
 
-        public Dictionary<BasePartsData, long> LimitDamageDictionaryMgc { get; set; } =
-            new Dictionary<BasePartsData, long>();
+        public Dictionary<BasePartsData, LimitAmount> LimitDamageDictionaryMgc { get; set; } =
+            new Dictionary<BasePartsData, LimitAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAtk { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAtk { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAtkForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAtkForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryMgc { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryMgc { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryMgcForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryMgcForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAll { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAll { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
-        public Dictionary<BasePartsData, double> ReductionDamageDictionaryAllForEnergy { get; set; } =
-            new Dictionary<BasePartsData, double>();
+        public Dictionary<BasePartsData, ReductionAmount> ReductionDamageDictionaryAllForEnergy { get; set; } =
+            new Dictionary<BasePartsData, ReductionAmount>();
 
         public Dictionary<BasePartsData, LongWithEx> TotalDamageDictionary { get; set; } =
             new Dictionary<BasePartsData, LongWithEx>();
@@ -209,12 +212,12 @@ namespace Elements
             AlreadyExecedData = new Dictionary<UnitCtrl, Dictionary<int, ActionExecedData>>();
             AlreadyExecedKeys = new Dictionary<UnitCtrl, List<int>>();
             AlreadyTriggeredActions = new HashSet<TriggerAction>();
-            ReductionDamageDictionaryAtk = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAtkForEnergy = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryMgc = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryMgcForEnergy = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAll = new Dictionary<BasePartsData, double>();
-            ReductionDamageDictionaryAllForEnergy = new Dictionary<BasePartsData, double>();
+            ReductionDamageDictionaryAtk = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAtkForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryMgc = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryMgcForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAll = new Dictionary<BasePartsData, ReductionAmount>();
+            ReductionDamageDictionaryAllForEnergy = new Dictionary<BasePartsData, ReductionAmount>();
         }
 
         public virtual void Initialize(UnitCtrl _ownerUnitCtrl) => Initialize();
@@ -276,9 +279,9 @@ namespace Elements
         }
 
 
-        public virtual void SetLevel(float _level)
+        public virtual void SetLevel(int _level)
         {
-            this._level = (int)_level;
+            this._level = _level;
         }
 
         public virtual void ReadyAction(
@@ -289,7 +292,12 @@ namespace Elements
             ExecedMultiBossList.Clear();
             AllSealDamageCutExecValueDic.Clear();
             AlreadyTriggeredActions.Clear();
-            ExecedMultiBossList.Clear();
+            ReductionDamageDictionaryAtk.Clear();
+            ReductionDamageDictionaryMgc.Clear();
+            ReductionDamageDictionaryAll.Clear();
+            ReductionDamageDictionaryAtkForEnergy.Clear();
+            ReductionDamageDictionaryMgcForEnergy.Clear();
+            ReductionDamageDictionaryAllForEnergy.Clear();
             AllSealDamageCutValueForCountZero = -1.0;
             ResetHitData();
         }

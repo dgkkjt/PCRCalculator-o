@@ -255,6 +255,58 @@ namespace Elements.Battle
         public string ErrorMessage { get; set; }
     }
 
+    // Owned by one TempData. The Unity listener runs on the main thread, where
+    // the guild selection, mastery editor and skill trees belong to the user.
+    internal sealed class SimulationEnhancements
+    {
+        internal readonly TeamEnhanceParameter Player;
+        internal readonly TeamEnhanceParameter ArenaEnemy;
+        private readonly Dictionary<int, int> talentNodes;
+        private readonly Dictionary<int, int> teamNodes;
+
+        internal SimulationEnhancements(BattleSimulationRequest request)
+        {
+            Player = Build(request.TalentSkillLevels, request.TalentSkillNodeLevels,
+                request.MasterSkillNodeLevels, request.RoleMastery, out talentNodes, out teamNodes);
+
+            if (!request.IsGuildBattle && (request.EnemyTalentSkillLevels != null ||
+                request.EnemyTalentSkillNodeLevels != null || request.EnemyMasterSkillNodeLevels != null ||
+                request.EnemyRoleMastery != null))
+            {
+                ArenaEnemy = Build(request.EnemyTalentSkillLevels, request.EnemyTalentSkillNodeLevels,
+                    request.EnemyMasterSkillNodeLevels, request.EnemyRoleMastery, out _, out _);
+            }
+        }
+
+        private static TeamEnhanceParameter Build(Dictionary<int, int> levels,
+            Dictionary<int, int> talents, Dictionary<int, int> team,
+            Dictionary<int, (int slotLevel, int enhanceLevel)> mastery,
+            out Dictionary<int, int> expandedTalents, out Dictionary<int, int> expandedTeam)
+        {
+            var result = new TeamEnhanceParameter();
+            if (levels != null) result.SetTalentLevels(levels);
+            // Passing null to UpdateRoleMasteryData would read the selected guild team.
+            if (mastery != null && mastery.Count > 0) result.UpdateRoleMasteryData(mastery);
+
+            var main = MainManager.Instance;
+            expandedTalents = TeamEnhanceParameter.ExpandTalentSkillLevels(talents, main.TalentSkillNodeDic);
+            expandedTeam = TeamEnhanceParameter.ExpandTeamSkillLevels(team, main.TeamSkillNodeDic);
+            if (expandedTalents.Count > 0)
+                result.UpdateTalentInfoData(expandedTalents, main.TalentSkillNodeDic, TeamEnhanceParameter.DataType.TalentSkill);
+            if (expandedTeam.Count > 0)
+                result.UpdateTalentInfoData(expandedTeam, main.TeamSkillNodeDic, TeamEnhanceParameter.DataType.TeamSkill);
+            return result;
+        }
+
+        internal void Describe(BattleSimulationResponse response)
+        {
+            var guild = GuildManager.Instance;
+            response.TalentLevel = guild.GetTalentLevelDescription(Player.talentLevelParameter);
+            response.TalentSkill = guild.GetFinalTalentSkillNodeDescription(talentNodes);
+            response.TeamSkill = guild.GetFinalTeamSkillNodeDescription(teamNodes);
+        }
+    }
+
     [Serializable]
     public class BattleSimulationRequest
     {
@@ -297,6 +349,8 @@ namespace Elements.Battle
         public Dictionary<int, long> BossHpByEnemyId { get; set; }
         public bool IsGuildBattle { get; set; } = true;
         public bool IsSkipping { get; set; } = true;
+        // Shield prefab entries in descending StartValue order, starting at 100%.
+        public List<SpBattleShieldEffect.ShieldEffectData> ShieldEffectList { get; set; }
         public int WaveGroupId { get; set; } = 0;
         public List<bool> SetToggles { get; set; }
         public bool NeedOnceResult { get; set; }
@@ -304,6 +358,20 @@ namespace Elements.Battle
         public List<int> ActionProgressFrames { get; set; }
         public SemanOptimizationTarget OptimizationTarget { get; set; }
         public int OptimizationTpDemand { get; set; }
+
+        internal List<PCRCaculator.UnitData> GetLabyrinthOwnedUnits(List<PCRCaculator.UnitData> party)
+        {
+            var owned = LabyrinthOwnedUnitIds?.Where(id => id > 0).Distinct()
+                .Select(id => new PCRCaculator.UnitData { unitId = id }).ToList();
+            if (owned != null && owned.Count > 0) return owned;
+            if (LabyrinthOwnedUnitsCount is not int count) return party;
+
+            // 汇总输入和本地队伍配置共用同一套持有数校验，最多每个角色一条。
+            if (count > MainManager.Instance.UnitRarityDic.Count)
+                throw new ArgumentOutOfRangeException(nameof(LabyrinthOwnedUnitsCount), "持有数超过角色表总数。");
+            return LabyrinthRelicTempData.Instance.CreateOwnedUnitList(
+                count, LabyrinthOwnedUnitRoleCounts, LabyrinthOwnedUnitTalentCounts);
+        }
 
         public BattleSimulationRequest DeepClone()
         {
@@ -315,6 +383,8 @@ namespace Elements.Battle
                 BattleTime = this.BattleTime,
                 RepeatCount = 1,
                 ActionProgressFrames = this.ActionProgressFrames?.ToList(),
+                ShieldEffectList = ShieldEffectList?.Select(x => new SpBattleShieldEffect.ShieldEffectData
+                    { StartValue = x.StartValue, AbsorberValue = x.AbsorberValue }).ToList(),
                 WaveGroupId = this.WaveGroupId,
                 IsAutoMode = this.IsAutoMode,
                 IsSetMode = this.IsSetMode,
@@ -813,11 +883,9 @@ namespace Elements.Battle
                             Stats = battleStats.NeedsActionProgressSnapshots() ? battleStats.ToBattleStatsData() : null,
                             BattleFrames = battleFrames,
                             CurrentSeed = currentSeed,
-                            TalentLevel = GuildManager.Instance.GetTalentLevelDescription(),
-                            TalentSkill = GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
-                            TeamSkill = GuildManager.Instance.GetFinalTeamSkillNodeDescription(),
                             Result = battleResult
                         };
+                        MyGameCtrl.Instance.tempData.RequestEnhancements.Describe(task.Result);
 
                         if (task.Request.IsGuildBattle && task.Request.IsSemanMode)
                         {

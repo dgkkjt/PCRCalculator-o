@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.KnightGuardAction
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace Elements
 {
@@ -34,11 +28,13 @@ namespace Elements
         {
             if ((long)_target.Owner.Hp <= 0L)
                 return;
-            eValueType eValueType = (eValueType)(float)_valueDictionary[eValueNumber.VALUE_1];
-            float num = _source.IsPartsBoss ? (eValueType == eValueType.PHYSICS ? parts.GetAtkZero() : (float)parts.GetMagicStrZero()) : (int)(eValueType == eValueType.PHYSICS ? _source.AtkZero : _source.MagicStrZero);
+            eValueType eValueType = (eValueType)BattleUtil.DoubleToInt((double)_valueDictionary[eValueNumber.VALUE_1]);
+            long stat = eValueType == eValueType.PHYSICS
+                ? (_source.IsPartsBoss ? parts.GetAtkZero() : (long)_source.AtkZero)
+                : (_source.IsPartsBoss ? parts.GetMagicStrZero() : (long)_source.MagicStrZero);
             KnightGuardData _knightGuardData = new KnightGuardData
             {
-                Value = (int)((double)_valueDictionary[eValueNumber.VALUE_2] + (double)_valueDictionary[eValueNumber.VALUE_4] * num),
+                Value = BattleUtil.DoubleToLong((double)_valueDictionary[eValueNumber.VALUE_2] + (double)_valueDictionary[eValueNumber.VALUE_4] * stat),
                 LifeTime = (float)_valueDictionary[eValueNumber.VALUE_6],
                 KnightGuardType = (eKnightGuardType)ActionDetail1,
                 StateIconType = ActionDetail2 == 0 ? eStateIconType.INVALID_VALUE : (eStateIconType)ActionDetail2,
@@ -64,7 +60,7 @@ namespace Elements
             action($"为{_target.Owner.UnitNameEx}添加战续效果，在{_valueDictionary[eValueNumber.VALUE_6]}内死亡则恢复{_knightGuardData.Value}HP");
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

@@ -20,8 +20,23 @@ namespace PCRCaculator.SQL
         public double correction_value { get; set; }
     }
 
+    public class dodge_tp_recovery
+    {
+        public int system_id { get; set; }
+        public double recovery_ratio { get; set; }
+    }
+
     public class tp_recovery_at : RecoveryAttenuation { }
     public class hp_drain_at : RecoveryAttenuation { }
+
+    public class resist_variation_data
+    {
+        public int resist_variation_id { get; set; }
+        public int value_1 { get; set; }
+        public int value_2 { get; set; }
+        public int value_3 { get; set; }
+        public int value_4 { get; set; }
+    }
 
     public class DbBaseData
     {
@@ -49,6 +64,14 @@ namespace PCRCaculator.SQL
             physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
             energy_reduce_rate, accuracy);
         }
+        /// <summary>主表原值，顺序同 BaseData，不舍入到百分位。</summary>
+        public double[] GetRawValues()
+        {
+            return new[] { hp, atk, def, magic_str, magic_def, physical_critical,//0-5
+            magic_critical, dodge, life_steal, wave_hp_recovery, wave_energy_recovery, //6-9
+            physical_penetrate, magic_penetrate, energy_recovery_rate, hp_recovery_rate,//10-13
+            energy_reduce_rate, accuracy };
+        }
     }
 
     public class enemy_m_parts
@@ -62,6 +85,13 @@ namespace PCRCaculator.SQL
         public int child_enemy_parameter_4 { get; set; }
         public int child_enemy_parameter_5 { get; set; }
     }
+    public class hatsune_special_battle
+    {
+        public int wave_group_id { get; set; }
+        public int purpose_type { get; set; }
+        public int purpose_count { get; set; }
+    }
+
     public class wave_group_data
     {
         public int id { get; set; }
@@ -391,6 +421,12 @@ namespace PCRCaculator.SQL
         }
 
     }
+    public class unlock_skill_data
+    {
+        [PrimaryKey]
+        public int unlock_skill { get; set; }
+        public int promotion_level { get; set; }
+    }
     public class unit_skill_data
     {
         [PrimaryKey]
@@ -543,6 +579,8 @@ namespace PCRCaculator.SQL
             return ids;
         }
     }
+    public class labyrinth_skill_action_replace : skill_action { }
+
     public class skill_action
     {
         [PrimaryKey]
@@ -624,6 +662,52 @@ namespace PCRCaculator.SQL
         public int unit_id { get; set; }
         public int promotion_level { get; set; }
     }
+    public class unlock_rarity_6
+    {
+        public int unit_id { get; set; }
+        public byte slot_id { get; set; }
+        public byte unlock_level { get; set; }
+        public int hp { get; set; }
+        public int atk { get; set; }
+        public int def { get; set; }
+        public int magic_str { get; set; }
+        public int magic_def { get; set; }
+        public int physical_critical { get; set; }
+        public int magic_critical { get; set; }
+        public int dodge { get; set; }
+        public int life_steal { get; set; }
+        public int wave_hp_recovery { get; set; }
+        public int wave_energy_recovery { get; set; }
+        public int physical_penetrate { get; set; }
+        public int magic_penetrate { get; set; }
+        public int energy_recovery_rate { get; set; }
+        public int hp_recovery_rate { get; set; }
+        public int energy_reduce_rate { get; set; }
+        public int accuracy { get; set; }
+
+        public int GetParam(eParamType type) => type switch
+        {
+            eParamType.HP => hp,
+            eParamType.ATK => atk,
+            eParamType.DEF => def,
+            eParamType.MAGIC_ATK => magic_str,
+            eParamType.MAGIC_DEF => magic_def,
+            eParamType.PHYSICAL_CRITICAL => physical_critical,
+            eParamType.MAGIC_CRITICAL => magic_critical,
+            eParamType.DODGE => dodge,
+            eParamType.LIFE_STEAL => life_steal,
+            eParamType.WAVE_HP_RECOVERY => wave_hp_recovery,
+            eParamType.WAVE_ENERGY_RECOVERY => wave_energy_recovery,
+            eParamType.PHYSICAL_PENETRATE => physical_penetrate,
+            eParamType.MAGIC_PENETRATE => magic_penetrate,
+            eParamType.ENERGY_RECOVERY_RATE => energy_recovery_rate,
+            eParamType.HP_RECOVERY_RATE => hp_recovery_rate,
+            eParamType.ENERGY_REDUCE_RATE => energy_reduce_rate,
+            eParamType.ACCURACY => accuracy,
+            _ => 0
+        };
+    }
+
     public class unit_rarity : DbBaseData
     {
         [PrimaryKey]
@@ -650,12 +734,12 @@ namespace PCRCaculator.SQL
         public int unit_material_id { get; set; }
         public int consume_num { get; set; }
         public int consume_gold { get; set; }
-        public BaseData GetBaseDataGrowth()
+        public double[] GetBaseDataGrowth()
         {
-            return new BaseData(hp_growth, atk_growth, def_growth, magic_str_growth, magic_def_growth, physical_critical_growth,//0-5
+            return new[] { hp_growth, atk_growth, def_growth, magic_str_growth, magic_def_growth, physical_critical_growth,//0-5
             magic_critical_growth, dodge_growth, life_steal_growth, wave_hp_recovery_growth, wave_energy_recovery_growth, //6-9
             physical_penetrate_growth, magic_penetrate_growth, energy_recovery_rate_growth, hp_recovery_rate_growth,//10-13
-            energy_reduce_rate_growth, accuracy_growth);
+            energy_reduce_rate_growth, accuracy_growth };
         }
     }
     public class unit_promotion
@@ -792,8 +876,16 @@ namespace PCRCaculator.SQL
         return ids;*/
         }
     }
+    public class unique_equipment_bonus : DbBaseData
+    {
+        public int equipment_id { get; set; }
+        public int min_lv { get; set; }
+    }
     public class unique_equipment_data : DbBaseData
     {
+        public equipment_enhance_rate normalRate;
+        public unique_equipment_bonus[] bonuses;
+
         [PrimaryKey]
         public int equipment_id { get; set; }
         public string equipment_name { get; set; }
@@ -814,6 +906,7 @@ namespace PCRCaculator.SQL
 
     public class unique_equipment_enhance_rate : unique_equip_enhance_rate
     {
+        public unique_equipment_enhance_rate() { isLegacy = true; }
         public override int max_lv { get => -1; }
         public override int min_lv { get => 2; }
     }
@@ -829,6 +922,9 @@ namespace PCRCaculator.SQL
 
     public class unique_equip_enhance_rate : DbBaseData
     {
+        // JSON 以基类反序列化，不能只依靠运行时类型区分两张成长表。
+        public bool isBaseOnly;
+        public bool isLegacy;
         public unique_equipment_data baseData;
         public virtual int min_lv { get; set; }
         public virtual int max_lv { get; set; }
@@ -1324,6 +1420,12 @@ namespace PCRCaculator.SQL
         public int effect_value_2 { get; set; }
     }
 
+    public class labyrinth_setting
+    {
+        [PrimaryKey]
+        public int setting_id { get; set; }
+    }
+
     public class labyrinth_quest_data
     {
         [PrimaryKey]
@@ -1497,6 +1599,15 @@ namespace PCRCaculator.SQL
     public class abyss_wave_group_data : DbBaseData
     {
         public int id { get; set; }
+        public int wave_group_id { get; set; }
+        public int enemy_id_1 { get; set; }
+        public int enemy_id_2 { get; set; }
+        public int enemy_id_3 { get; set; }
+        public int enemy_id_4 { get; set; }
+        public int enemy_id_5 { get; set; }
+    }
+    public class tdf_wave_group_data : DbBaseData
+    {
         public int wave_group_id { get; set; }
         public int enemy_id_1 { get; set; }
         public int enemy_id_2 { get; set; }

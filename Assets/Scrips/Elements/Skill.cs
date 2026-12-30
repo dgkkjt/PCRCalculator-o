@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.Skill
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -106,6 +100,8 @@ namespace Elements
         [JsonIgnore]
         public bool AlreadyAddAttackSelfSeal { get; set; }
         [JsonIgnore]
+        public bool AlreadyAddAttackSealForAllEnemy { get; set; }
+        [JsonIgnore]
         public bool AlreadyExexActionByHit { get; set; }
         [JsonIgnore]
         public int LifeSteal { get; set; }
@@ -144,33 +140,16 @@ namespace Elements
         }
 
         [JsonIgnore] public bool UseAccumulatedDamage { get; set; } = true;
-        private Dictionary<UnitCtrl, DoubleWithEx> accumulatedTp;
-        private LongWithEx accumulatedDrain = 0;
-
-        internal DoubleWithEx PreviousTp(UnitCtrl target, DoubleWithEx amount)
-        {
-            if (!UseAccumulatedDamage) return 0d;
-            accumulatedTp ??= new Dictionary<UnitCtrl, DoubleWithEx>();
-            if (!accumulatedTp.TryGetValue(target, out var previous)) previous = 0d;
-            accumulatedTp[target] = previous + amount;
-            return previous;
-        }
-
-        internal LongWithEx PreviousDrain(LongWithEx amount)
-        {
-            if (!UseAccumulatedDamage) return 0;
-            var previous = accumulatedDrain;
-            accumulatedDrain += amount;
-            return previous;
-        }
+        [JsonIgnore] public Dictionary<UnitCtrl, DoubleWithEx> AccumulatedTpRecovery { get; } = new Dictionary<UnitCtrl, DoubleWithEx>();
+        [JsonIgnore] public LongWithEx AccumulatedLifeSteal { get; set; } = 0;
 
         public void ReadySkill()
         {
             TotalDamage = 0;
             // CN 11.7.2 resets the Skill in place. A delayed hit accepted after
             // reuse still holds this Skill and sees the counters at hit time.
-            accumulatedTp?.Clear();
-            accumulatedDrain = 0;
+            AccumulatedTpRecovery.Clear();
+            AccumulatedLifeSteal = 0;
             DamagedPartsList.Clear();
             ProtectParts.Clear();
             for (int index1 = 0; index1 < SkillEffects.Count; ++index1)

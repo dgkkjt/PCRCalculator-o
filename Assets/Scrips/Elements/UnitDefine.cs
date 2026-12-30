@@ -1,16 +1,18 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.UnitDefine
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Elements
 {
   public class UnitDefine
   {
+    public enum eParameterEnhanceType
+    {
+      KNIGHT_ENHANCE = 0,
+      ROLE = 1,
+      LABYRINTH = 2,
+      RELIC = 3
+    }
+
     public const int SKIN_CHANGE_RARITY = 3;
     public const int SKIN_CHANGE_RARITY_6 = 6;
     public const int INVALID_CRAFT_COST = -1;

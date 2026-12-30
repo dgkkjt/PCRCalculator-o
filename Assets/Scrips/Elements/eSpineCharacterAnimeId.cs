@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.eSpineCharacterAnimeId
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-namespace Elements
+﻿namespace Elements
 {
 	public enum eSpineCharacterAnimeId
 	{
@@ -151,6 +145,7 @@ namespace Elements
 		ROOM_GRAB_PANIC,
 		ROOM_SMILE01,
 		ROOM_SMILE02,
+		ROOM_SMILE02_KAISER,
 		ROOM_SMILE03,
 		ROOM_SMILE04,
 		ROOM_SMILE05,
@@ -269,10 +264,18 @@ namespace Elements
 		NYX,
 		MHP,
 		NOP,
+		DSB,
+		FPC,
 		DEAR_IDOL,
 		DEAR_JUMP,
 		DEAR_SMILE,
 		BLB_DRAMA,
+		TRAVEL_TOP_ROOM_UNIT,
+		TRAVEL_TOP_BATTLE_UNIT,
+		TRAVEL_TOPDRAMA_ROOM_UNIT,
+		TRAVEL_TOPDRAMA_BATTLE_UNIT,
+		TRAVEL_EXDRAMA_ROOM_UNIT,
+		TRAVEL_EXDRAMA_BATTLE_UNIT,
 		WAC,
 		LSV
 	}

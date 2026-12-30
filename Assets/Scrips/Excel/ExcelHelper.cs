@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -81,9 +81,10 @@ namespace ExcelHelper
             stateColors.Add(Color.FromArgb(151,168,255));
             stateColors.Add(Color.FromArgb(190,190,190));
             stateColors.Add(Color.FromArgb(185,120,100));
+            stateColors.Add(Color.FromArgb(215, 213, 255));
             stateColors.Add(Color.FromArgb(135,135,135));
             stateColors.Add(Color.FromArgb(172,255,167));
-            stateColors.Add(Color.FromArgb(215, 213, 255));
+            stateColors.Add(Color.FromArgb(255,167,209));
 
         }
         public static void LoadDic()
@@ -497,7 +498,9 @@ namespace ExcelHelper
                     TimelineData.playerGroupData.playerData.playrCharacters,
                     GuildManager.Instance.GetFinalTalentSkillNodeDescription(),
                     GuildManager.Instance.GetFinalTeamSkillNodeDescription());
-                File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context));
+                int battleTime = MyGameCtrl.Instance?.tempData?.SettingData?.limitTime ??
+                    BattleManager.DefaultBattleTimeSeconds;
+                File.WriteAllText(filePath + ".asm", AsmTimelineScriptExporter.CreateContent(context, battleTime));
             }
             if (PyExportEnabled)
                 AutoTimelineLegacyScriptExporter.WriteScriptSet(TimelineData, filePath);
@@ -788,10 +791,10 @@ namespace ExcelHelper
                 worksheet0.Cells[1, 2, 2, 2].Merge = true;
                 worksheet0.MySetValue(1, 2,
                     MainManager.Instance.GuildBattleData.SettingData.GetCurrentBossDes(), 16, blod: true, backColor: backColotInt_1);
-                worksheet0.Cells[1, 3, 2, 10].Merge = true;
+                worksheet0.Cells[1, 3, 2, 11].Merge = true;
                 // TimelineData.timeLineName= TimelineData.timeLineName.Substring(2, 1) == "#" ? TimelineData.timeLineName[4..] : TimelineData.timeLineName[3..];
                 worksheet0.MySetValue(1, 3, TimelineData.timeLineName, 16, blod: true, backColor: backColotInt_1);
-                worksheet0.Cells[1, 3, 2, 10].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+                worksheet0.Cells[1, 3, 2, 11].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                 worksheet0.Cells[3, 2, 5, 2].Merge = true;
                 worksheet0.MySetValue(3, 2, TimelineData.exceptDamage + "w", 14, blod: true, fontColor: new int[3] { 26, 36, 242 }, backColor: backColotInt_1);
                 worksheet0.InsertImage(TimelineData.charImages.Last(), 2, 1, false, 1, 3);
@@ -863,10 +866,10 @@ namespace ExcelHelper
                 }
                 currentLineNum += MainManager.Instance.UnitRoleDataDic.Count > 0 ? 2 : 0;
                 currentLineNum += GuildManager.Instance.IsGuildBoss ? 9:18;
-                worksheet0.Cells[3, 8, 3, 10].Merge = true;
+                worksheet0.Cells[3, 8, 3, 11].Merge = true;
                 worksheet0.MySetValue(3, 8, "备注", blod: true, backColor: backColotInt_2);
-                worksheet0.Cells[4, 8, currentLineNum - 1, 10].Merge = true;
-                worksheet0.Cells[4, 8, 10, 10].Style.VerticalAlignment = ExcelVerticalAlignment.Top;
+                worksheet0.Cells[4, 8, currentLineNum - 1, 11].Merge = true;
+                worksheet0.Cells[4, 8, 10, 11].Style.VerticalAlignment = ExcelVerticalAlignment.Top;
                 // worksheet0.InsertImage(TimelineData.charImages.Last(), 2, 7, false,3,8);//boss头像
                 worksheet0.MySetValue(currentLineNum, 1, "帧数");
                 worksheet0.MySetValue(currentLineNum, 2, "秒数", blod: true, backColor: backColotInt_2);
@@ -875,8 +878,10 @@ namespace ExcelHelper
                 worksheet0.MySetValue(currentLineNum, 4, "操作", blod: true, backColor: backColotInt_2);
                 worksheet0.MySetValue(currentLineNum, 7, "伤害", blod: true, backColor: backColotInt_2);
                 worksheet0.MySetValue(currentLineNum, 8, "ub总伤", blod: true, backColor: backColotInt_2);
-                worksheet0.Cells[currentLineNum, 9, currentLineNum, 10].Merge = true;
-                worksheet0.MySetValue(currentLineNum, 9, "说明", blod: true, backColor: backColotInt_2);
+                worksheet0.MySetValue(currentLineNum, 9, "总伤害", blod: true, backColor: backColotInt_2);
+                worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
+                worksheet0.MySetValue(currentLineNum, 10, "说明", blod: true, backColor: backColotInt_2);
+                worksheet0.Column(9).Width = 12;
                 currentLineNum++;
                 List<UBDetail> UBList = TimelineData.uBDetails;
                 //UBList.Sort((a, b) => a.UBTime - b.UBTime);
@@ -961,12 +966,13 @@ namespace ExcelHelper
                         worksheet0.MySetValue(currentLineNum, 2, second);
                     if (a.isBossUB)
                     {
-                        worksheet0.Cells[currentLineNum, 3, currentLineNum, 10].Merge = true;
+                        worksheet0.Cells[currentLineNum, 3, currentLineNum, 9].Merge = true;
+                        worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 3, a.enemyData.name, backColor:backColotInt_1);
                     }
                     else
                     {
-                        worksheet0.Cells[currentLineNum, 9, currentLineNum, 10].Merge = true;
+                        worksheet0.Cells[currentLineNum, 10, currentLineNum, 11].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 3, a.unitData.GetNicName());
                         worksheet0.Cells[currentLineNum, 4, currentLineNum, 6].Merge = true;
                         worksheet0.MySetValue(currentLineNum, 4, a.description);
@@ -974,11 +980,18 @@ namespace ExcelHelper
                         worksheet0.MySetValue(currentLineNum, 7, a.Damage , fontColor: a.Critical ? new int[3] { 255, 0, 0 } : new int[3] { 0, 0, 0 }, blod: a.Critical);
                         worksheet0.MySetValue(currentLineNum, 8, a.totalDamage, fontColor:  new int[3] { 102, 0, 204 }, blod:true);
           }
+                    long cumulativeDamage = TimelineData.playerUnitDamageDic != null &&
+                                            TimelineData.playerUnitDamageDic.TryGetValue(0, out var allPlayerDamages)
+                        ? allPlayerDamages
+                        .Where(damage => damage.xValue <= a.UBTime)
+                        .Sum(damage => (long)damage.yValue)
+                        : 0;
+                    worksheet0.MySetValue(currentLineNum, 9, cumulativeDamage);
           currentLineNum++;
                 }
-                worksheet0.Cells[currentLineNum, 2, currentLineNum, 10].Merge = true;
+                worksheet0.Cells[currentLineNum, 2, currentLineNum, 11].Merge = true;
                 worksheet0.MySetValue(currentLineNum, 2, "TIME UP", backColor: backColotInt_1);
-                using (ExcelRange r = worksheet0.Cells[1, 2, currentLineNum, 10])
+                using (ExcelRange r = worksheet0.Cells[1, 2, currentLineNum, 11])
                 {
                     r.Style.Border.Top.Style = ExcelBorderStyle.Thin;
                     r.Style.Border.Bottom.Style = ExcelBorderStyle.Thin;
@@ -1234,7 +1247,7 @@ namespace ExcelHelper
                         //int length = Mathf.RoundToInt((exec.currentFrameCount - lastFrameCount) / 60.0f);
                         int endLoc = Mathf.RoundToInt(exec.currentFrameCount / 30.0f)+3;
                         int length = endLoc - currentLoc;
-                        if (length < 1 && exec.changStateFrom == UnitCtrl.ActionState.SKILL_1)
+                        if (length < 1 && exec.changStateFrom == UnitCtrl.ActionState.UNION_BURST)
                         {
                             worksheet2.Cells[lineNum - 1, currentLoc].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                             worksheet2.Cells[lineNum - 1, currentLoc].Style.Fill.PatternType = ExcelFillStyle.DarkGray;
@@ -1496,53 +1509,95 @@ namespace ExcelHelper
                 worksheet4.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                 worksheet4.Cells[lineNum, 1].Value = hideData;
 
-                ExcelWorksheet worksheet5 = package.Workbook.Worksheets.Add("随机判定");
-                lineNum = 1;
-                worksheet5.Cells[lineNum, 1, lineNum, 20].Merge = true;
-                worksheet5.Cells[lineNum, 1].Style.Font.Size = 16;
-                worksheet5.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
-                worksheet5.Cells[lineNum, 1].Value = "随机判定页面";
-                lineNum++;
-                worksheet5.Cells[lineNum, 1].Value = "id";
-                worksheet5.Cells[lineNum, 2].Value = "帧数";
-                worksheet5.Cells[lineNum, 3].Value = "源";
-                worksheet5.Cells[lineNum, 4].Value = "目标";
-                worksheet5.Cells[lineNum, 5].Value = "技能id";
-                worksheet5.Cells[lineNum, 6].Value = "类型";
-                worksheet5.Cells[lineNum, 7].Value = "结果";
-                worksheet5.Cells[lineNum, 8].Value = "目标值";
-                worksheet5.Cells[lineNum, 9].Value = "参数2";
-                worksheet5.Cells[lineNum, 10, lineNum, 15].Merge = true;
-                worksheet5.Cells[lineNum, 10].Value = "状态";
-                worksheet5.Cells[lineNum, 16].Value = "seed";
-
-                lineNum++;
-                for (int i = 0; i < TimelineData.AllRandomList.Count; i++)
-                {
-                    var data = TimelineData.AllRandomList[i];
-                    worksheet5.Cells[lineNum, 1].Value = data.id;
-                    worksheet5.Cells[lineNum, 2].Value = data.frame;
-                    worksheet5.Cells[lineNum, 3].Value = data.ownerID;
-                    worksheet5.Cells[lineNum, 4].Value = data.targetID;
-                    worksheet5.Cells[lineNum, 5].Value = data.actionID;
-                    worksheet5.Cells[lineNum, 6].Value = data.type;
-                    worksheet5.Cells[lineNum, 7].Value = data.randomResult/10;
-                    worksheet5.Cells[lineNum, 8].Value = data.targetResult*100;
-                    worksheet5.Cells[lineNum, 9].Value = data.criticalDamageRate;
-                    worksheet5.Cells[lineNum, 10, lineNum, 15].Merge = true;
-                    worksheet5.Cells[lineNum, 10].Value = data.GetDescribe();
-                    if (data.JudgeColored())
-                    {
-                        worksheet5.Cells[lineNum, 1,lineNum,20].Style.Fill.PatternType = ExcelFillStyle.DarkGray;
-                        worksheet5.Cells[lineNum, 1, lineNum, 20].Style.Fill.BackgroundColor.SetColor(stateColors[2]);
-
-                    }
-                    lineNum++;
-                }
-
+                WriteRandomSheet(package, TimelineData.AllRandomList);
                 package.Save();
             }
         }
+
+        internal static void WriteRandomSheet(ExcelPackage package, List<RandomData> draws)
+        {
+            ExcelWorksheet sheet = package.Workbook.Worksheets.Add("随机判定");
+            int lineNum = 1;
+            sheet.Cells[lineNum, 1, lineNum, 23].Merge = true;
+            sheet.Cells[lineNum, 1].Style.Font.Size = 16;
+            sheet.Cells[lineNum, 1].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+            sheet.SetValue(lineNum, 1, "随机判定页面");
+            lineNum++;
+            sheet.SetValue(lineNum, 1, "id");
+            sheet.SetValue(lineNum, 2, "帧数");
+            sheet.SetValue(lineNum, 3, "源");
+            sheet.SetValue(lineNum, 4, "目标");
+            sheet.SetValue(lineNum, 5, "技能id");
+            sheet.SetValue(lineNum, 6, "类型");
+            sheet.SetValue(lineNum, 7, "抽样值");
+            sheet.SetValue(lineNum, 8, "目标值");
+            sheet.SetValue(lineNum, 9, "参数2");
+            // Keep the original A:U column numbers without merging J:O for every event.
+            sheet.Column(10).Width = 56;
+            for (int col = 11; col <= 15; col++) sheet.Column(col).Hidden = true;
+            sheet.Column(21).Width = 20;
+            sheet.Column(22).Width = 19;
+            sheet.Column(23).Width = 17;
+            sheet.SetValue(lineNum, 10, "状态");
+            sheet.SetValue(lineNum, 16, "seed");
+            sheet.SetValue(lineNum, 17, "实际暴击");
+            sheet.SetValue(lineNum, 18, "预掷段号");
+            sheet.SetValue(lineNum, 19, "原始抽样");
+            sheet.SetValue(lineNum, 20, "本次命中判定");
+            sheet.SetValue(lineNum, 21, "判定依据");
+            sheet.SetValue(lineNum, 22, "暴击规则匹配帧");
+            sheet.SetValue(lineNum, 23, "暴击规则序号");
+
+            lineNum++;
+            // IDs stay valid across intervening events and casts. The list can be filtered.
+            var preRolls = new Dictionary<int, CriticalDecision>();
+            for (int i = 0; i < draws.Count; i++)
+            {
+                var data = draws[i];
+                sheet.SetValue(lineNum, 1, data.id);
+                sheet.SetValue(lineNum, 2, data.frame);
+                sheet.SetValue(lineNum, 3, data.ownerID);
+                sheet.SetValue(lineNum, 4, data.targetID);
+                sheet.SetValue(lineNum, 5, data.actionID);
+                sheet.SetValue(lineNum, 6, data.type);
+                sheet.SetValue(lineNum, 7, data.type == RandomData.RandomShake
+                    ? data.randomResult : data.randomResult / 10d);
+                sheet.SetValue(lineNum, 8, data.targetResult*100);
+                sheet.SetValue(lineNum, 9, data.criticalDamageRate);
+                sheet.SetValue(lineNum, 10, data.GetDescribe());
+                sheet.SetValue(lineNum, 16, data.currentSeed);
+                if (data.criticalResult.HasValue)
+                    sheet.SetValue(lineNum, 17, data.criticalResult.Value);
+                if (data.criticalSegment > 0)
+                    sheet.SetValue(lineNum, 18, data.criticalSegment);
+                sheet.SetValue(lineNum, 19, data.randomResult);
+                if (data.hitResult.HasValue)
+                {
+                    sheet.SetValue(lineNum, 20, data.hitResult.Value);
+                    sheet.SetValue(lineNum, 21, data.hitReason ?? "自然判定");
+                }
+                else if (data.criticalResult.HasValue)
+                {
+                    var decision = data.criticalDecision;
+                    if (data.type == 1) preRolls[data.id] = decision;
+                    else if (data.preRollId.HasValue) preRolls.TryGetValue(data.preRollId.Value, out decision);
+                    string basis = decision.Basis();
+                    if (basis != null) sheet.SetValue(lineNum, 21, basis);
+                    if (decision.MatchFrame.HasValue)
+                        sheet.SetValue(lineNum, 22, decision.MatchFrame.Value);
+                    if (decision.RuleNumber > 0)
+                        sheet.SetValue(lineNum, 23, decision.RuleNumber);
+                }
+                if (data.JudgeColored())
+                {
+                    sheet.Cells[lineNum, 1,lineNum,20].Style.Fill.PatternType = ExcelFillStyle.DarkGray;
+                    sheet.Cells[lineNum, 1, lineNum, 20].Style.Fill.BackgroundColor.SetColor(stateColors[2]);
+
+                }
+                lineNum++;
+            }
+        }
+
         private static List<TimeLineDataA> CreateTimeLineDataA(int type)
         {
             List<TimeLineDataA> timeLines = new List<TimeLineDataA>();

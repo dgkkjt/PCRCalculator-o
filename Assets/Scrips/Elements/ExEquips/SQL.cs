@@ -39,12 +39,28 @@ namespace PCRCaculator.SQL
         public int[] values => new int[] { value_1, value_2, value_3, value_4, value_5 };
     }
 
+    internal sealed class ExEquipmentLevelOutOfRangeException : ArgumentOutOfRangeException
+    {
+        internal ExEquipmentLevelOutOfRangeException(int equipmentId, int level, int recordCount)
+            : base(nameof(level), level, $"EX equipment {equipmentId}: 0..{recordCount}") { }
+    }
+
     public class ex_equipment_data
     {
         public int levelMax;
-        public ex_equipment_data SetEnhanceLevelMax(int level)
+        /// <summary>该星级的强化记录数，国服用它作低星插值的分母。</summary>
+        public int enhanceRecordCount;
+        internal double GetEnhanceRatio(int level)
+        {
+            if (level < 0 || level > enhanceRecordCount)
+                throw new ExEquipmentLevelOutOfRangeException(ex_equipment_id, level, enhanceRecordCount);
+            return (double)level / enhanceRecordCount;
+        }
+
+        public ex_equipment_data SetEnhanceLevelMax(int level, int recordCount)
         {
             levelMax = level;
+            enhanceRecordCount = recordCount;
             return this;
         }
 

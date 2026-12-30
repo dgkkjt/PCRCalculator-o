@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.LoopMotionBuffDebuffAction
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 
 namespace Elements
@@ -13,7 +7,7 @@ namespace Elements
     {
         private List<LoopMotionBuffDebuffAction> childActions = new List<LoopMotionBuffDebuffAction>();
         private List<BuffDebuffData> targetAndValueList = new List<BuffDebuffData>();
-        private const float PERCENT_DIGIT = 100f;
+        private const double PERCENT_DIGIT = 100d;
         private const int LOOP_MOTION_NUMBER = 1;
         private const int RELEASE_TYPE_MAX = 10;
         private const int DETAIL_DIGIT = 10;
@@ -259,7 +253,7 @@ namespace Elements
             });
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_2] = MasterData.action_value_2 + MasterData.action_value_3 * _level;

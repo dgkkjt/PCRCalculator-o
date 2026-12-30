@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.RatioDamageAction
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 
@@ -65,13 +59,13 @@ namespace Elements
             switch ((eTargetParameter)ActionDetail1)
             {
                 case eTargetParameter.MAX_HP:
-                    num = BattleUtil.DoubleToLong((_target.Owner.MaxHp * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
+                    num = BattleUtil.DoubleToLong(((double)_target.Owner.MaxHp * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
                     break;
                 case eTargetParameter.CURRENT_HP:
                     num = BattleUtil.DoubleToLong(((DoubleWithEx)targetCurrentHps[_target] * _valueDictionary[eValueNumber.VALUE_1] / 100.0) * ActionExecTimeList[_num].Weight / ActionWeightSum);
                     break;
                 case eTargetParameter.START_MAX_HP:
-                    num = BattleUtil.DoubleToLong((long)_target.Owner.StartMaxHP * _valueDictionary[eValueNumber.VALUE_1] / 100.0 * base.ActionExecTimeList[_num].Weight / base.ActionWeightSum);
+                    num = BattleUtil.DoubleToLong((double)_target.Owner.StartMaxHP * _valueDictionary[eValueNumber.VALUE_1] / 100.0 * base.ActionExecTimeList[_num].Weight / base.ActionWeightSum);
                     break;
             }
             long override_damage = -1;
@@ -93,7 +87,8 @@ namespace Elements
                 LifeSteal = _source.IsPartsBoss ? parts.GetLifeStealZero() : (int)_source.LifeStealZero,
                 ActionType = eActionType.RATIO_DAMAGE,
                 IsAlwaysChargeEnegry = IsAlwaysChargeEnegry,
-                OverrideDamageLimit = override_damage
+                OverrideDamageLimit = override_damage,
+                IgnoreStrikeBackAndAllUnitDamageCutTrigger = IgnoreTriggerCausedByTrigger
             };
             UnitCtrl owner = _target.Owner;
             DamageData _damageData = damageData;
@@ -117,7 +112,7 @@ namespace Elements
             HitOnceProbDic[_target] = _target.Owner.lastBarrier;
         }
 
-        public override void SetLevel(float _level)
+        public override void SetLevel(int _level)
         {
             base.SetLevel(_level);
             Value[eValueNumber.VALUE_1] = MasterData.action_value_1 + MasterData.action_value_2 * _level;

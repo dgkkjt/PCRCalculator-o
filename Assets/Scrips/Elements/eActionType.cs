@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.eActionType
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.ComponentModel;
+﻿using System.ComponentModel;
 
 namespace Elements
 {
@@ -49,7 +43,7 @@ namespace Elements
         CHANGE_PATTERN = 22, //忽略，只有怪物有
         IF_FOR_CHILDREN = 23, //选择条件分支
         REVIVAL = 24, //忽略，只有怪有
-        CONTINUOUS_ATTACK = 25,//忽略，没有角色有这个技能
+        CONTINUOUS_ATTACK = 25,
         [Description("加法赋值")]
         GIVE_VALUE_AS_ADDITIVE = 26,
         [Description("乘法赋值")]
@@ -58,7 +52,7 @@ namespace Elements
         IF_FOR_ALL = 28,
         SEARCH_AREA_CHANGE = 29, //忽略，没有角色有这个技能
         DESTROY = 30, //只有中二有的即死
-        CONTINUOUS_ATTACK_NEARBY = 31, //忽略，没有角色有这个技能
+        CONTINUOUS_ATTACK_NEARBY = 31,
         [Description("生命偷取")]
         ENCHANT_LIFE_STEAL = 32, //只有妹法大招有这个技能
         ENCHANT_STRIKE_BACK = 33,//33

@@ -24,7 +24,11 @@ namespace PCRCaculator
 
     public static class DatabaseCacheContract
     {
-        public const int CurrentSchemaVersion = 16;
+        // v20 and v21 predate the combined growth and battle-mode layout.
+        // v22 rounded initial and promotion values to hundredths before calculating stats.
+        // v23 did not cache labyrinth skill action replacements.
+        // v24 cached only ABSORBER waves and lost the other special battle purposes.
+        public const int CurrentSchemaVersion = 25;
 
         public static T ResolveSharedDatabase<T>(T primary, Func<T> createSeparate, bool sharesPrimary)
             where T : class
@@ -51,6 +55,8 @@ namespace PCRCaculator
                 return Reject("缓存缺少 BossVersionJP 的有效装备进度上限", out reason);
             if (cache.playerLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效玩家等级上限", out reason);
+            if (!cache.newAllLogBarrierEnabled.HasValue)
+                return Reject("缓存缺少全局对数盾顺序配置", out reason);
             if (cache.uniqueEqLevelLimit <= 0)
                 return Reject("缓存缺少 BossVersionJP 的有效专武 1 等级上限", out reason);
             if (string.IsNullOrWhiteSpace(cache.databaseSourceFingerprint))
@@ -59,6 +65,11 @@ namespace PCRCaculator
                 return Reject("当前数据库来源指纹不可用", out reason);
             if (!string.Equals(cache.databaseSourceFingerprint, expectedSourceFingerprint, StringComparison.Ordinal))
                 return Reject("数据库来源指纹不匹配", out reason);
+
+            if (cache.HatsuneSpecialBattleDic == null)
+                return Reject("缺少活动特殊战斗目标表", out reason);
+            if (cache.resistVariationData == null)
+                return Reject("缓存缺少减益抗性表", out reason);
 
             var coreCounts = new[]
             {
@@ -117,20 +128,21 @@ namespace PCRCaculator
                     pair.Value.rankData.rankEquipments.Any(row => row == null || row.Length != 6) ||
                     pair.Value.rankData.datas == null ||
                     pair.Value.rankData.datas.Count == 0 ||
-                    pair.Value.rankData.datas.Any(data => data == null) ||
+                    pair.Value.rankData.datas.Any(data => data?.Length != 17) ||
                     pair.Value.skillData == null ||
                     pair.Value.skillData.atkPatterns == null ||
                     pair.Value.skillData.atkPatterns.Length != 20 ||
                     pair.Value.skillData.loopStart < 1 ||
                     pair.Value.skillData.loopEnd < pair.Value.skillData.loopStart ||
                     pair.Value.skillData.loopEnd > pair.Value.skillData.atkPatterns.Length ||
+                    pair.Value.unlockRarity6 == null ||
                     pair.Value.raritydatas == null ||
                     pair.Value.raritydatas.Count == 0 ||
-                    pair.Value.raritydatas.Any(data => data == null) ||
+                    pair.Value.raritydatas.Any(data => data?.Length != 17) ||
                     pair.Value.ratitydatas_rate == null ||
                     pair.Value.ratitydatas_rate.Count == 0 ||
                     pair.Value.raritydatas.Count != pair.Value.ratitydatas_rate.Count ||
-                    pair.Value.ratitydatas_rate.Any(data => data == null)))
+                    pair.Value.ratitydatas_rate.Any(data => data?.Length != 17)))
                 return Reject("unitRarityDic 包含不完整条目", out reason);
             if (cache.skillDataDic.Any(pair =>
                     pair.Value?.skillactions == null || pair.Value.skillactions.Length != 20 ||
@@ -144,6 +156,9 @@ namespace PCRCaculator
                 return Reject("allUnitAttackPatternDic 包含不完整条目", out reason);
             if (cache.enemyDataDic.Any(pair => !IsEnemyDataComplete(pair.Value)))
                 return Reject("enemyDataDic 包含不完整条目", out reason);
+            if (cache.summonEnemyParameters == null || cache.summonEnemyParameters.Any(pair =>
+                    pair.Key != pair.Value?.enemy_id || !IsEnemyDataComplete(pair.Value)))
+                return Reject("summonEnemyParameters 包含不完整条目", out reason);
             if (cache.towerEnemyParameterDic == null ||
                 cache.towerEnemyParameterDic.Any(pair =>
                     pair.Key != pair.Value?.enemy_id || !IsEnemyDataComplete(pair.Value)))
@@ -154,6 +169,12 @@ namespace PCRCaculator
                     pair.Value.enemyIds.Any(row =>
                         row == null || row.Length != 5 || row.Any(enemyId => !cache.enemyDataDic.ContainsKey(enemyId)))))
                 return Reject("guildEnemyDatas 包含不完整条目", out reason);
+
+            if (cache.dimensionFaultWaveGroupDataDic == null || cache.dimensionFaultWaveGroupDataDic.Any(pair =>
+                    pair.Key <= 0 || pair.Key != pair.Value?.wave_group_id ||
+                    pair.Value.enemy_ids == null || pair.Value.enemy_ids.Count == 0 ||
+                    pair.Value.enemy_ids.Any(id => id <= 0)))
+                return Reject("dimensionFaultWaveGroupDataDic 包含不完整条目", out reason);
 
             foreach (var pair in cache.talentQuestWaveGroupDataDic)
             {
@@ -191,7 +212,8 @@ namespace PCRCaculator
 
                 // Cached BaseData contains converted hundredths. Identical source files
                 // previously produced different integers through a float intermediate.
-                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\n");
+                var identityBuilder = new StringBuilder("BaseData:double-hundredths-v1\nUniqueEquipmentBonus:v1\nUniqueEquipmentLegacy:v1\nEquipmentRaw:v1\n");
+                identityBuilder.Append("UniqueEquipmentNormalRate:v1\n");
                 foreach (var source in orderedSources)
                 {
                     if (string.IsNullOrWhiteSpace(source.Path) || !File.Exists(source.Path))
@@ -208,6 +230,7 @@ namespace PCRCaculator
                         .Append('\n');
                 }
 
+                identityBuilder.Append("ExEquipmentCount:v1\n");
                 using var identitySha256 = SHA256.Create();
                 fingerprint = ToHex(identitySha256.ComputeHash(Encoding.UTF8.GetBytes(identityBuilder.ToString())));
                 reason = "数据库来源指纹计算完成";

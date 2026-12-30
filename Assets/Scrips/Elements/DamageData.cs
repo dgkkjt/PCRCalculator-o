@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.DamageData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Elements
@@ -106,11 +100,23 @@ namespace Elements
     public bool IsDivisionDamage { get; set; }
 
     public long LifeSteal { get; set; }
+#if DONT_USE_EX
+    public Func<double, double> LimitDamageFunc { get; set; }
+#else
+    internal Func<DoubleWithEx, DoubleWithEx> LimitDamageWithEx;
+
+    // Built-in limits keep their remaining budget in the expression. An external
+    // scalar callback must be pure and can only be replayed in memory.
     public Func<double, double> LimitDamageFunc
     {
-        get;
-        set;
+        get
+        {
+            var limit = LimitDamageWithEx;
+            return limit == null ? null : damage => limit(damage);
+        }
+        set => LimitDamageWithEx = value == null ? null : damage => damage.Select(value, "limitDamage");
     }
+#endif
     public bool IsSlipDamage { get; set; }
 
     public double CriticalDamageRate { get; set; }

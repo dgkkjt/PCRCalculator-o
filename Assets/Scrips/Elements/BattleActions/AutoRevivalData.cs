@@ -111,7 +111,9 @@ namespace Elements
             foreach (var state in Enum.GetValues(typeof(UnitCtrl.eAbnormalState)))
             {
                 UnitCtrl.eAbnormalState abnormalState = (UnitCtrl.eAbnormalState)state;
-                if (judgeReleaseTargetState(abnormalState))
+                if (abnormalState == UnitCtrl.eAbnormalState.NONE || abnormalState == UnitCtrl.eAbnormalState.NUM)
+                    continue;
+                if (owner.IsAbnormalState(abnormalState) && judgeReleaseTargetState(abnormalState))
                 {
                     owner.EnableAbnormalState(abnormalState, false, false, false, true);
                 }
@@ -139,7 +141,7 @@ namespace Elements
         // RVA: 0x28EFD54 Offset: 0x28EFD54 VA: 0x28EFD54
         private void applyHeal()
         {
-            double healValue = 0;
+            long healValue = 0;
             if (valueType == eValueType.PERCENT)
             {
                 healValue = BattleUtil.DoubleToLong(value * owner.MaxHp / 100.0);
@@ -177,14 +179,14 @@ namespace Elements
             }
 
             owner.SetRecovery(
-                (LongWithEx)healValue,
+                healValue,
                 0,
                 valueElementType == eValueElementType.PHYSICS ? UnitCtrl.eInhibitHealType.PHYSICS : UnitCtrl.eInhibitHealType.MAGIC,
                 owner,
-                // false,
-                // null,
-                UnitCtrl.GetHealDownValue(owner),
-                effectType == eEffectType.NONE,
+                false,
+                null,
+                owner.GetHealDownValue(),
+                effectType == eEffectType.COMMON,
                 true,
                 false,
                 false,
@@ -229,6 +231,8 @@ namespace Elements
                 {
                     owner.CancelByAwake = true;
                     owner.CurrentTriggerSkillId = skill.SkillId;
+                    if (owner.CurrentState == UnitCtrl.ActionState.DAMAGE)
+                        owner.StopUpdateDamage();
                     owner.SetState(UnitCtrl.ActionState.SKILL, 0, skill.SkillId, false);
                     if (isEnchantUnbeatable)
                     {

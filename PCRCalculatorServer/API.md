@@ -39,6 +39,8 @@ dotnet PCRCalculatorServer.dll --server --host 127.0.0.1 --port 8080
 | `PCRCALC_IDLE_RELEASE_SECONDS` | 空闲释放等待秒数，默认 `300`；命令行 `--idle-release-seconds` 优先，`0` 关闭；无效值会在启动时报错 |
 | `PCRCALC_AB_MEMORY` | 默认开启技能特效根节点轻量化，并在战斗单位预制体解析完成后释放对应的 `all_battleunit_*` 解析数据。设为 `0` 并重启进程可恢复完整加载。 |
 
+数据库缓存文件名包含缓存结构版本和数据版本组合。新旧程序共用目录时，各自读取和重建对应的缓存。首次使用新命名时会重建一次，旧文件保留给旧程序。数据来源和完整性校验仍然生效。
+
 版本 JSON 示例中的数值需替换为已准备的数据版本。
 
 ```json
@@ -189,6 +191,7 @@ curl --fail-with-body \
 | `equipLevel` | `int[6]` | 六个装备槽，`-1` 为未穿戴，`0..5` 为强化等级 |
 | `skillLevel` | `int[4]` | 依次为 UB、技能 1、技能 2、EX 技能等级 |
 | `playLoveDic` | `object` | 角色好感数据，键为字符串形式的角色 ID，值为好感等级 |
+| `unlock_rarity_6_item` | `object` | 五星角色已投入的六星解放槽等级，例如 `{"slot_1":1,"slot_2":0,"slot_3":2}`。省略或填 0 表示对应槽未解放，升六星后不再叠加 |
 | `uniqueEqLv` | `int` | 专武 1 等级 |
 | `uniqueEq2Lv` | `int` | 专武 2 等级，默认 `-1` |
 | `uniqueEqPlus`、`uniqueEq2Plus` | `bool` | 对应专武 SP+ 标识 |
@@ -238,9 +241,11 @@ curl --fail-with-body \
 | `LabyrinthAlphaRupee` | `int` | Alpha 卢比数 |
 | `LabyrinthQuestId`、`LabyrinthDifficulty` | `int` | 迷宫关卡与难度上下文 |
 
+每场模拟单独计算双方强化。返回的我方强化描述来自本场配置。模拟请求不会修改 Unity 中选中的编队、职业精通或技能树。省略 `TalentSkillLevels`、`TalentSkillNodeLevels` 或 `MasterSkillNodeLevels` 与传入该项的空字典等效。属性等级只填写部分键时，其余属性等级为零。技能节点仍按技能树规则展开前置节点。
+
 整数字典的 JSON 键写成字符串，例如 `"RoleMastery": {"1": [10, 20]}`。职能数值对也接受 `{"slotLevel": 10, "enhanceLevel": 20}` 或 `{"Item1": 10, "Item2": 20}`。
 
-要让多次调用的配置可复现，应显式传入所用的强化字典，空配置使用 `{}`。`LabyrinthOwnedUnitIds` 省略或为空时，遗物被动计算回退到出战队伍。兼容字段 `LabyrinthOwnedUnitsCount`、`LabyrinthOwnedUnitRoleCounts`、`LabyrinthOwnedUnitTalentCounts` 仍存在于 DTO，当前初始化路径读取的是 `LabyrinthOwnedUnitIds`。
+要让多次调用的配置可复现，应显式传入所用的强化字典，空配置使用 `{}`。迷宫遗物优先使用 `LabyrinthOwnedUnitIds` 中去重后的有效 ID。没有有效 ID 时，可用 `LabyrinthOwnedUnitsCount` 指定持有总数，用 `LabyrinthOwnedUnitRoleCounts`、`LabyrinthOwnedUnitTalentCounts` 指定各职能和属性人数。未提供的分类按 0 处理。总数为 0 表示无人，省略总数才回退到出战队伍。
 
 ### 2.5 随机设置
 
@@ -283,8 +288,8 @@ curl --fail-with-body \
       "currentDamage": 123456789,
       "criticalEX": 23456789,
       "exceptDamage": 123456789,
-      "backTime": 1,
-      "backTimeText": "剩1s",
+      "backTime": 0,
+      "backTimeText": "剩0s",
       "warnings": [],
       "BattleResult": 2
     },
@@ -307,6 +312,8 @@ curl --fail-with-body \
 | `OptimizationFitness` | `OptimizationTarget` 对应的单场评分，默认 `null` |
 | `TalentLevel`、`TalentSkill`、`TeamSkill` | 运行时强化信息描述 |
 | `Validation` | 当前 DTO 的预留字段，此控制器未填充 |
+
+`OnceResult.backTime` 按实际战斗倒计时向上取整，超时为 0。只有公会战 Boss 胜利时额外增加 20 秒，`backTimeText` 显示“返”。竞技场和其他战斗显示“剩”。开启摘要不改变战斗时长。
 
 当请求包含非空 `BossHpByEnemyId` 时，客户端还会要求响应的 `SupportsBossHpByEnemyId` 为 `true`。旧版服务端可能忽略未知请求字段，升级前会返回错误而不会接受其模拟结果。
 
@@ -365,7 +372,7 @@ curl --fail-with-body \
 }
 ```
 
-- `Frames[i]` 为实际采集到的帧。采样列表会排序、去重，并过滤负数及大于 `min(BattleTime × 60, 5400)` 的值。尚未运行到的帧不会补值。
+- `Frames[i]` 为实际采集到的帧。采样列表会排序、去重，并过滤负数及大于 `min(战斗时长 × 60, 5400)` 的值。公会战类战斗使用请求中的 `BattleTime`，其他战斗使用自身的战斗时长。尚未运行到的帧不会补值。
 - `UnitIds[j]` 标识对应角色，仅包含初始化时的我方非召唤、非幻影角色。
 - `Progress[i][j]` 表示该角色在该帧累计经过的标准动作帧数，可能超过一个完整循环。
 - `StartFrames[j]` 为初始等待、默认起手动作及相关 recast 的标准总长度，`LoopFrames[j]` 为默认单轮循环标准长度。两者在初始化时计算。

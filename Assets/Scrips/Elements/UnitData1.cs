@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.UnitData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 //using LitJson;
@@ -60,7 +54,7 @@ namespace Elements
         public int FavoriteFlag { get; private set; }
 
         //public UnlockRarity6Slot UnlockRarity6Item { get; private set; }
-        public UnitData(int id, DateTime getTime, int startRarety, int unitRarity, int battleRarity, int unitLevel, int unitExp, ePromotionLevel promotionLevel, List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkill, List<SkillLevelInfo> exSkill, List<SkillLevelInfo> freeSkill ,int resistStatusId)
+        public UnitData(int id, DateTime getTime, int startRarety, int unitRarity, int battleRarity, int unitLevel, int unitExp, ePromotionLevel promotionLevel, List<SkillLevelInfo> unionBurst, List<SkillLevelInfo> mainSkill, List<SkillLevelInfo> exSkill, List<SkillLevelInfo> freeSkill, int resistStatusId, int resistVariationId)
         {
             Id = id;
             GetTime = getTime;
@@ -75,6 +69,7 @@ namespace Elements
             ExSkill = exSkill;
             FreeSkill = freeSkill;
             ResistStatusId = resistStatusId;
+            ResistVariationId = resistVariationId;
         }
 
         public void SetId(int _id) => Id = _id;

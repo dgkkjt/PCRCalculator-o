@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.MasterResistData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 //using Sqlite3Plugin;
 
@@ -12,7 +6,7 @@ namespace Elements
 {
   public class MasterResistData : AbstractMasterData
   {
-    public const string TABLE_NAME = "resist_data";
+    public const string TABLE_NAME = "v1_a5153eafe56bc89e833d9d0549d7edeab34ca37cda36ee11c7afdd80f6d59209";
     //private MasterEnemyDatabase _db;
     private Dictionary<int, ResistData> _lazyPrimaryKeyDictionary;
 

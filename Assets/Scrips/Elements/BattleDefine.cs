@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.BattleDefine
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -23,6 +17,16 @@ namespace Elements
       ENEMY_ACTION = 4,
     }
 
+
+        public enum eDamageNumEnableType { ALL, DAMAGE_ONLY, HEAL_ONLY, OFF }
+        public enum eDamageNumSizeType { PERCENT_100, PERCENT_75, PERCENT_50 }
+
+        public static readonly Dictionary<eDamageNumSizeType, int> DAMAGE_NUM_SIZE_DICTIONARY = new()
+        {
+            { eDamageNumSizeType.PERCENT_100, 100 },
+            { eDamageNumSizeType.PERCENT_75, 75 },
+            { eDamageNumSizeType.PERCENT_50, 50 },
+        };
 
     public const string BATTLE_LOGIC_VERSION = "4";
     public const int ARENA_BG_ID = 100001;
@@ -238,11 +242,11 @@ namespace Elements
     public const int UI_SORT_ORDER = 11250;
     public const int BLACK_OUT_SORT_ORDER = 11500;
     public const int EFFECT_UNIT_FRONT_SORT_ORDER_OFFSET_FLATOUT = 200;
-    public const float CRITICAL_ATK_RATE = 2f;
+    public const double CRITICAL_ATK_RATE = 2d;
     public const int DEFAULT_CRITICAL_DAMAGE_RATE = 100;
-    public const int MIN_CRITICAL_DAMAGE_RATE = 50;
-    public const float MIN_DAMAGE = 1f;
-    public const float SKILL_ENERGY_MAX = 1000f;
+    public const long MIN_CRITICAL_DAMAGE_RATE = 50L;
+    public const double MIN_DAMAGE = 1d;
+    public const double SKILL_ENERGY_MAX = 1000d;
     private const float RESPAWN_POS_TOP_Y_1 = 40f;
     private const float RESPAWN_POS_BOTTOM_Y_1 = -186f;
     private const int LANE_COUNT_MINUS_ONE = 9;
@@ -413,7 +417,7 @@ namespace Elements
     public const float WIN_FLATOUT_WAIT_TIME = 0.5f;
     public const float LOSE_FLATOUT_WAIT_TIME = 0.5f;
     public const float MOVE_STAGE_WIDTH = -480f;
-    public const float E_TO_E_COEFFICIENT = 2.044444f;
+    public const float E_TO_E_COEFFICIENT = 2.0444443f;
     public const float JOY_MOTION_PAUSE_DURATION = 0.3f;
     public const int JOY_MOTION_PAUSE_START_FRAME = 3;
     public const float INVISIBLE_X = -1400f;
@@ -674,7 +678,7 @@ namespace Elements
       0.2777778f,
       -0.2777778f
     };
-    public const float TREASURE_POS_OFFSET_Y = 0.08333334f;
+    public const float TREASURE_POS_OFFSET_Y = 0.083333336f;
     public static readonly Vector3 TREASURE_BOX_POS = new Vector3(-1.162f, -0.17726f);
     public const int WAVE_MAX = 3;
     /*public static readonly Dictionary<SoundManager.eVoiceType, BattleDefine.VoiceJudgeData> VoiceJudgeDataDictionary = new Dictionary<SoundManager.eVoiceType, BattleDefine.VoiceJudgeData>()
@@ -905,9 +909,16 @@ namespace Elements
         }
       }
     };*/
-    public const float MAX_DAMAGE = 999999f;
+    public const double MAX_DAMAGE = 9_999_999d;
     public const int MOTION_PREFIX_MODE_CHANGE = 1;
-    public const float PERCENT_DIGID = 100f;
+    public const long MAX_TOTAL_DAMAGE = 99_999_999L;
+    public const long MAX_RECOVERY_VALUE = 99_999_999L;
+    public const long MAX_PARAMETER_VALUE = 2_000_000_000L;
+    public const double PERCENT_DIGIT = 100d;
+    public const int PERCENT_DIGIT_INT = 100;
+    public const double PERMYRIAD_DIGIT = 10_000d;
+    public const double FROM_PERCENT_TO_PERMYRIAD_DIGIT = 100d;
+    public const int TRANCATION_DIGIT = 1000;
     public const int ENEMY_COLOR_DEFAULT = 0;
     public const int ENEMY_COLOR_START = 1;
     public const int ENEMY_COLOR_LAST = 5;

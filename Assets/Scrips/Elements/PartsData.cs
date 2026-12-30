@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.PartsData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -89,6 +83,8 @@ namespace Elements
 
         private Dictionary<UnitCtrl.BuffParamKind, LongWithEx> additionalBuffDictionary { get; set; } = new Dictionary<UnitCtrl.BuffParamKind, LongWithEx>();
 
+        private long getAdditionalBuff(UnitCtrl.BuffParamKind _kind) => (long)getAdditionalBuffEx(_kind);
+
         private LongWithEx getAdditionalBuffEx(UnitCtrl.BuffParamKind _kind)
         {
             LongWithEx num;
@@ -99,8 +95,9 @@ namespace Elements
 
         // => this.battleEffectPool = (BattleEffectPoolInterface)SingletonTreeTreeFunc.CreateSingletonTree<PartsData>().Get<BattleEffectPool>();
 
-        public void Initialize(MasterEnemyMParts.EnemyMParts _enemyMParts)
+        public void Initialize(MasterEnemyMParts.EnemyMParts _enemyMParts, BattleManager _battleManager)
         {
+            SetBattleManager(_battleManager);
             BattleSpineController currentSpineCtrl = Owner.GetCurrentSpineCtrl();
             foreach (AttachmentNamePair attachmentNamePair in AttachmentNamePairList)
             {
@@ -114,28 +111,7 @@ namespace Elements
             centerBone = currentSpineCtrl.skeleton.FindBone(boneName);
             stateBone = currentSpineCtrl.skeleton.FindBone(string.Format("State_{0:D2}", Index));
             fixedCenterPos = Vector3.Scale(new Vector3(centerBone.worldX, centerBone.worldY, 0.0f), Owner.UnitSpineCtrl.transform.lossyScale);
-            int unit_id = EnemyId;
-            if (_enemyMParts != null)
-            {
-                switch (Index)
-                {
-                    case 1:
-                        unit_id = _enemyMParts.child_enemy_parameter_1;
-                        break;
-                    case 2:
-                        unit_id = _enemyMParts.child_enemy_parameter_2;
-                        break;
-                    case 3:
-                        unit_id = _enemyMParts.child_enemy_parameter_3;
-                        break;
-                    case 4:
-                        unit_id = _enemyMParts.child_enemy_parameter_4;
-                        break;
-                    case 5:
-                        unit_id = _enemyMParts.child_enemy_parameter_5;
-                        break;
-                }
-            }
+            int unit_id = _enemyMParts == null ? EnemyId : _enemyMParts.GetChildUnitId(Index);
             // MasterEnemyParameter.EnemyParameter fromAllKind = ManagerSingleton<MasterDataManager>.Instance.masterEnemyParameter.GetFromAllKind(unit_id);
             var data = MyGameCtrl.Instance.tempData.MPartsDataDic == null ? GuildManager.EnemyDataDic[EnemyId == 100000001 ? Index + 400000000 : EnemyId]
                 : MyGameCtrl.Instance.tempData.MPartsDataDic[unit_id]; 
@@ -203,27 +179,27 @@ namespace Elements
 
         public override Vector3 GetColliderSize() => new Vector3(BodyWidthValue / 540f, 0.0f, 0.0f);
 
-        public override LongWithEx GetDefZero() => BattleUtil.GetEffectiveParameter(Def, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF));
+        public override LongWithEx GetDefZero() => (Def.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        public override LongWithEx GetMagicDefZero() => BattleUtil.GetEffectiveParameter(MagicDef, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF));
+        public override LongWithEx GetMagicDefZero() => (MagicDef.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
 
-        private long getDodgeZero() => BattleUtil.GetEffectiveParameter(Dodge, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DODGE));
+        private long getDodgeZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Dodge) + getAdditionalBuff(UnitCtrl.BuffParamKind.DODGE));
 
         public override long GetAtkZero() => GetAtkZeroEx();
 
         public override long GetMagicStrZero() => GetMagicStrZeroEx();
 
-        public override LongWithEx GetAtkZeroEx() => BattleUtil.GetEffectiveParameter(Atk, getAdditionalBuffEx(UnitCtrl.BuffParamKind.ATK));
+        public override LongWithEx GetAtkZeroEx() => (Atk.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.ATK)).Min(BattleUtil.MaxBattleParameter);
 
-        public override LongWithEx GetMagicStrZeroEx() => BattleUtil.GetEffectiveParameter(MagicStr, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_STR));
+        public override LongWithEx GetMagicStrZeroEx() => (MagicStr.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_STR)).Min(BattleUtil.MaxBattleParameter);
 
-        public override long GetAccuracyZero() => BattleUtil.GetEffectiveParameter(Accuracy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.ACCURACY));
+        public override long GetAccuracyZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, Accuracy) + getAdditionalBuff(UnitCtrl.BuffParamKind.ACCURACY));
 
-        public override long GetPhysicalCriticalZero() => BattleUtil.GetEffectiveParameter(PhysicalCritical, getAdditionalBuffEx(UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL));
+        public override long GetPhysicalCriticalZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, PhysicalCritical) + getAdditionalBuff(UnitCtrl.BuffParamKind.PHYSICAL_CRITICAL));
 
-        public override long GetMagicCriticalZero() => BattleUtil.GetEffectiveParameter(MagicCritical, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_CRITICAL));
+        public override long GetMagicCriticalZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, MagicCritical) + getAdditionalBuff(UnitCtrl.BuffParamKind.MAGIC_CRITICAL));
 
-        public override long GetLifeStealZero() => BattleUtil.GetEffectiveParameter(LifeSteal, getAdditionalBuffEx(UnitCtrl.BuffParamKind.LIFE_STEAL));
+        public override long GetLifeStealZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0L, LifeSteal) + getAdditionalBuff(UnitCtrl.BuffParamKind.LIFE_STEAL));
 
         public override long GetHpRecoverRateZero() => Math.Min(BattleUtil.MaxBattleParameter, Math.Max(0, HpRecoveryRate));
 
@@ -263,7 +239,8 @@ namespace Elements
           UnitCtrl.BuffParamKind _kind,
           UnitCtrl _source,
           BattleLogIntreface _battleLog,
-          bool _additional)
+          bool _additional,
+          UnitCtrl _displaySource = null)
         {
             if (!_enable)
                 _value = _value * -1;
@@ -292,7 +269,7 @@ namespace Elements
                     case UnitCtrl.BuffParamKind.DEF:
                         Def = (Def + _value);
                         DefForDamagedEnergy = (DefForDamagedEnergy + _value);
-                        string des = (_source == null ? "???" : _source.UnitName) + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
+                        string des = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
                         Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId + 10 * Index, 1, Def, BattleHeaderController.CurrentFrameCount, des);
                         break;
                     case UnitCtrl.BuffParamKind.MAGIC_STR:
@@ -301,7 +278,7 @@ namespace Elements
                     case UnitCtrl.BuffParamKind.MAGIC_DEF:
                         MagicDef = (MagicDef + _value);
                         MagicDefForDamagedEnergy = (MagicDefForDamagedEnergy + _value);
-                        string des2 = (_source == null ? "???" : _source.UnitName) + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
+                        string des2 = ((_displaySource ?? _source)?.UnitName ?? "???") + "的技能" + (_enable ? "开始" : "结束") + "变更" + _value;
                         Owner.NoSkipOnBaseValueChanged?.Invoke(Owner.UnitId + 10 * Index, 2, MagicDef, BattleHeaderController.CurrentFrameCount, des2);
                         break;
                     case UnitCtrl.BuffParamKind.DODGE:
@@ -496,7 +473,7 @@ namespace Elements
         }
         public override LongWithEx GetDefZeroForDamagedEnergy()
         {
-            return BattleUtil.GetEffectiveParameter(DefForDamagedEnergy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF));
+            return (DefForDamagedEnergy.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.DEF)).Min(BattleUtil.MaxBattleParameter);
         }
 
         private LongWithEx DefForDamagedEnergy = 0;
@@ -506,7 +483,7 @@ namespace Elements
 
         public override LongWithEx GetMagicDefZeroForDamagedEnergy()
         {
-            return BattleUtil.GetEffectiveParameter(MagicDefForDamagedEnergy, getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF));
+            return (MagicDefForDamagedEnergy.Max(0) + getAdditionalBuffEx(UnitCtrl.BuffParamKind.MAGIC_DEF)).Min(BattleUtil.MaxBattleParameter);
         }
     }
 }

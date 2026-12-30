@@ -1,31 +1,26 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.AbnormalStateCategoryData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
+﻿using System.Collections;
 using System.Collections.Generic;
 
 namespace Elements
 {
   public class AbnormalStateCategoryData
   {
-    public bool DisableBySwitch; // TODO find where set
-    public UnitCtrl.eAbnormalState SwitchingAbnormalState; // TODO find where set
     public UnitCtrl.eAbnormalState CurrentAbnormalState;
     public bool enable;
+    public bool DisableBySwitch { get; set; }
+    public UnitCtrl.eAbnormalState SwitchingAbnormalState { get; set; }
     public DoubleWithEx MainValue;
     public const float SLIP_DAMAGE_INTERVAL_TIME = 1f;
     public float Time;
     public float Duration;
     public List<AbnormalStateEffectGameObject> Effects = new List<AbnormalStateEffectGameObject>();
     public int ActionId;
+    public int SourceFieldIndex { get; set; } = -1;
     public double EnergyChargeMultiple = 1f;
     public bool ShowsIcon = true;
     public eActionType ActionType { get; set; }
     public double SubValue { get; set; }
 
-    public int StackNum { get; set; }
 
     public double EnergyReduceRate { get; set; }
 
@@ -44,6 +39,7 @@ namespace Elements
     public UnitCtrl Source { get; set; }
     public int ActionDetail1 { get; set; }
     public int ActionDetail2 { get; set; }
+    public IEnumerator UpdateCoroutine { get; set; }
 
   }
 }

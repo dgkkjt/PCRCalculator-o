@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.StrikeBackData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using Cute;
@@ -46,7 +40,7 @@ namespace Elements
     public void Exec(UnitCtrl _target, UnitCtrl _source, LongWithEx _recovery, Action _callback)
     {
       Execed = true;
-      if (_target.CurrentState == UnitCtrl.ActionState.SKILL_1)
+      if (_target.CurrentState == UnitCtrl.ActionState.UNION_BURST)
         _target.AppendCoroutine(waitStateIdle(_target, () => execImpl(_target, _source, _recovery, _callback)), ePauseType.SYSTEM, _source);
       else
         execImpl(_target, _source, _recovery, _callback);
@@ -54,7 +48,7 @@ namespace Elements
 
     private IEnumerator waitStateIdle(UnitCtrl _target, Action _callback)
     {
-      while (_target.CurrentState == UnitCtrl.ActionState.SKILL_1)
+      while (_target.CurrentState == UnitCtrl.ActionState.UNION_BURST)
         yield return null;
       _callback.Call();
     }
@@ -63,9 +57,9 @@ namespace Elements
     {
       IsDieing = true;
       bool flag = false; // use in effect, ignore
-      if (!_target.IsStealth)
+      if (!_target.IsStealth && _target.IsOther != _source.IsOther)
       {
-        if (Damage > 0)
+        if (Damage != 0)
         {
           DamageData _damageData = new DamageData
           {

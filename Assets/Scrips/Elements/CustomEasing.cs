@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.CustomEasing
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 
 namespace Elements
 {
@@ -140,7 +134,10 @@ namespace Elements
     private float outQuad(float t)
     {
       float num = t / duration;
-      return (float) (-(double) changeVal * num * (num - 2.0));
+      // The CN client rounds both factors before multiplying (shake frequency).
+      float scaled = (float)(-changeVal * num);
+      float offset = (float)(num - 2f);
+      return (float)(scaled * offset);
     }
 
     private float inOutQuad(float t)

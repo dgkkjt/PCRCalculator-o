@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.UnitActionController
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -208,7 +202,7 @@ namespace Elements
             Attack.ActionParameters.Add(attackAction);
             skillDictionary.Add(1, Attack);
             dependActionSolve(Attack);
-            execActionOnStart(Attack);
+            ExecActionOnStart(Attack);
             if (_initializeAttackOnly)
                 return;
             MasterUnitSkillData.UnitSkillData skillData = _unitParameter.SkillData;
@@ -488,7 +482,7 @@ namespace Elements
 
             dependActionSolve(skill);
             initializeAction(skill);
-            execActionOnStart(skill);
+            ExecActionOnStart(skill);
             skill.SetLevel(level);
             skillDictionary[skill.SkillId] = skill;
             return skill;
@@ -618,7 +612,7 @@ namespace Elements
             }
         }
 
-        private void execActionOnStart(Skill _skill)
+        public void ExecActionOnStart(Skill _skill)
         {
             for (int index = 0; index < _skill.ActionParameters.Count; ++index)
             {
@@ -670,6 +664,7 @@ namespace Elements
             _skill.DefeatByThisSkill = false;
             _skill.AlreadyAddAttackSelfSeal = false;
             _skill.AlreadyExexActionByHit = false;
+            _skill.AlreadyAddAttackSealForAllEnemy = false;
             _skill.LifeSteal = 0;
             _skill.Cancel = false;
             _skill.EffectBranchId = 0;
@@ -677,7 +672,7 @@ namespace Elements
             ContinuousActionEndDone = false;
             _skill.OwnerReturnPosition = transform.localPosition;
             _skill.CountBlind = false;
-            _skill.AbsorberValue = battleManager.KIHOGJBONDH;
+            _skill.AbsorberValue = battleManager.AbsorberValue;
             if (_skill.HasAttack && _skill.IsLifeStealEnabled)
             {
                 for (int num = Owner.LifeStealQueueList.Count - 1; num >= 0; num--)
@@ -719,6 +714,7 @@ namespace Elements
                     Vector3 basePosition = default(Vector3);
                     bool considerBodyWidth = true;
                     float position = 0f;
+                    bool flightTarget = false;
                     switch (actionParameter.ActionDetail1)
                     {
                         case 2:
@@ -730,6 +726,7 @@ namespace Elements
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
+                            flightTarget = actionParameter.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                             break;
                         case 3:
                             basePosition = transform.position;
@@ -741,6 +738,7 @@ namespace Elements
                                 continue;
                             }
                             basePosition = actionParameter.TargetList[0].GetPosition();
+                            flightTarget = actionParameter.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                             considerBodyWidth = false;
                             break;
                     }
@@ -749,6 +747,7 @@ namespace Elements
                     {
                         ActionParameter actionParameter2 = _skill.ActionParameters[actionParameter.ActionChildrenIndexes[j]];
                         actionParameter2.Position = position;
+                        actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                         searchAndSortTarget(_skill, actionParameter2, basePosition, false, considerBodyWidth);
                     }
                 }
@@ -1174,7 +1173,7 @@ namespace Elements
                 GuildCalculator.Instance.dmglist.Add(new ProbEvent
                 {
                     unit = Owner.UnitNameEx,
-                    predict = hash => !EnergyPrecision.IsFull(e.Emulate(hash)),
+                    predict = hash => !BattleUtil.LessThanOrApproximately(1000d, e.Emulate(hash)),
                     exp = hash => $"{e.ToExpression(hash)} < 1000",
                     description = $"({BattleHeaderController.CurrentFrameCount}){Owner.UnitNameEx}的UB没开出"
                 });
@@ -1428,19 +1427,22 @@ namespace Elements
                             {
                                 Vector3 _basePosition = new Vector3();
                                 bool _considerBodyWidth = true;
+                                bool flightTarget = false;
                                 switch (actionParameter1.ActionDetail1)
                                 {
                                     case 1:
                                         _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                        flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                         break;
                                     case 2:
-                                        _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
+                                        _basePosition = transform.position + new Vector3((Owner.IsLeftDir ? -1f : 1f) * (float)actionParameter1.Value[eValueNumber.VALUE_1] / 540f, 0.0f);
                                         break;
                                     case 3:
                                         _basePosition = transform.position;
                                         break;
                                     case 4:
                                         _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                        flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                         _considerBodyWidth = false;
                                         break;
                                 }
@@ -1448,6 +1450,7 @@ namespace Elements
                                 for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                                 {
                                     ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
+                                    actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                                     searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                     for (int index4 = 0; index4 < actionParameter2.TargetNum && index4 != actionParameter2.TargetList.Count; ++index4)
                                     {
@@ -1482,19 +1485,22 @@ namespace Elements
                         {
                             Vector3 _basePosition = new Vector3();
                             bool _considerBodyWidth = true;
+                            bool flightTarget = false;
                             switch (actionParameter1.ActionDetail1)
                             {
                                 case 1:
                                     _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                    flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                     break;
                                 case 2:
-                                    _basePosition = transform.position + new Vector3((float)((Owner.IsLeftDir ? -1.0 : 1.0) * (double)actionParameter1.Value[eValueNumber.VALUE_1] / 540.0), 0.0f);
+                                    _basePosition = transform.position + new Vector3((Owner.IsLeftDir ? -1f : 1f) * (float)actionParameter1.Value[eValueNumber.VALUE_1] / 540f, 0.0f);
                                     break;
                                 case 3:
                                     _basePosition = transform.position;
                                     break;
                                 case 4:
                                     _basePosition = actionParameter1.TargetList[0].GetPosition();
+                                    flightTarget = actionParameter1.TargetList[0].Owner.IsAbnormalState(UnitCtrl.eAbnormalState.FLIGHT);
                                     _considerBodyWidth = false;
                                     break;
                             }
@@ -1502,6 +1508,7 @@ namespace Elements
                             for (int count2 = actionParameter1.ActionChildrenIndexes.Count; index3 < count2; ++index3)
                             {
                                 ActionParameter actionParameter2 = skill.ActionParameters[actionParameter1.ActionChildrenIndexes[index3]];
+                                actionParameter2.IsFlightStateTargetByReflection = flightTarget;
                                 searchAndSortTarget(skill, actionParameter2, _basePosition, _considerBodyWidth: _considerBodyWidth);
                                 actionParameter2.IsSearchAndSorted = false;
                             }
@@ -1571,9 +1578,10 @@ namespace Elements
             }
             if (_action.ActionType == eActionType.CONTINUOUS_ATTACK)
             {
-                //if (this.Owner.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 1))
-                //  this.AppendCoroutine((_action as ContinuousAttackAction).UpdateMotionRoopForContinuousDamage(_skill, this.Owner, this), ePauseType.SYSTEM, (double) _skill.BlackOutTime > 0.0 ? this.Owner : (UnitCtrl) null);
-                // _action.ContinuousTargetCount = 0;
+                if (Owner.GetCurrentSpineCtrl().IsAnimation(_skill.AnimId, _skill.SkillNum, 1))
+                    AppendCoroutine(((ContinuousAttackAction)_action).UpdateMotionRoopForContinuousDamage(_skill, Owner, this),
+                        ePauseType.SYSTEM, _skill.BlackOutTime > 0f ? Owner : null);
+                _action.ContinuousTargetCount = 0;
             }
             for (int index = 0; index < _action.TargetList.Count && (index < _action.TargetNum || _action.TargetNum == 0 || index == 0); ++index)
             {
@@ -1759,21 +1767,23 @@ namespace Elements
                     else
                     {
                         var ownerUnit = currentTarget.Owner;
-                        if (ownerUnit != null && ownerUnit.ProtectionTargetData != null)
+                        // A count or removal callback may install a new protection during TryExec.
+                        var protection = ownerUnit != null ? ownerUnit.ProtectionTargetData : null;
+                        if (protection != null)
                         {
-                            if (ownerUnit.ProtectionTargetData.TryExec())
+                            if (protection.TryExec())
                             {
                                 // var battleEffectPool = GetBattleEffectPool();
                                 // var battleManager = GetBattleManager();
-                                // ownerUnit.ProtectionTargetData.StartEffect(
+                                // protection.StartEffect(
                                 // ownerUnit, 
                                 // battleEffectPool, 
                                 // battleManager, 
                                 // action.ActionType);
 
-                                currentTarget = ownerUnit.ProtectionTargetData.ProtectionParts;
+                                currentTarget = protection.ProtectionParts;
                                 skill.ProtectParts[target] = currentTarget;
-                                action.ProtectedParts = currentTarget;
+                                action.ProtectedParts = target;
                                 action.SkipAppendIsAlreadyExeced = true;
                                 hasProtected = false;
                                 finalProtectedTarget = target;
@@ -1921,7 +1931,7 @@ namespace Elements
           float starttime,
           Dictionary<int, bool> enabledChildAction, 
           bool _execNoFrame,
-          BasePartsData protectedTarget = null)
+          BasePartsData protectedTarget)
         {
             int index = 0;
             for (int count = action.ActionChildrenIndexes.Count; index < count; ++index)
@@ -2918,7 +2928,7 @@ namespace Elements
                     List<BasePartsData> basePartsDataList2 = new List<BasePartsData>();
                     for (int index = 0; index < targetList.Count; ++index)
                     {
-                        if (EnergyPrecision.IsFull(targetList[index].Owner.Energy))
+                        if (BattleUtil.Approximately((double)targetList[index].Owner.Energy, 1000d))
                             basePartsDataList1.Add(targetList[index]);
                         else
                             basePartsDataList2.Add(targetList[index]);
@@ -3076,7 +3086,7 @@ namespace Elements
         public void ExecActionOnStart()
         {
             foreach (KeyValuePair<int, Skill> skill in skillDictionary)
-                execActionOnStart(skill.Value);
+                ExecActionOnStart(skill.Value);
         }
 
         public void ExecActionOnWaveStart()

@@ -1,9 +1,3 @@
-// Decompiled with JetBrains decompiler
-// Type: Elements.Battle.BattleManager
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
 using System;
 using Assets.Scrips;
 using Cute;
@@ -40,14 +34,16 @@ namespace Elements.Battle
         {
             ++skillTargetCacheKey;
         }
-        public int CJJBDIJPHJE { get; set; } // ChangeSpeedOverwriteFieldCounter
+        public int ChangeSpeedOverwriteFieldCounter { get; private set; }
         public void AddChangeSpeedOverwriteFieldCounter()
         {
-            int changeSpeedOverwriteFieldCounter = this.CJJBDIJPHJE;
-            this.CJJBDIJPHJE = changeSpeedOverwriteFieldCounter + 1;
+            ChangeSpeedOverwriteFieldCounter++;
         }
 
         public ScriptManager scriptMgr;
+#if ENABLE_THREADING
+        [ThreadStatic]
+#endif
         public static int randomCounter;
         private static readonly Predicate<UnitCtrl> s_IsPartsBossPredicate = u => u.IsPartsBoss;
         public AutoubManager ubmanager = new AutoubManager();
@@ -86,19 +82,19 @@ namespace Elements.Battle
         [SerializeField]
         public Transform bgTransform;
 
-        [SerializeField] private float energyGainValueSkillFront = 90;
+        [SerializeField] private double energyGainValueSkillFront = 90;
         [SerializeField]
-        private float energyGainValueSkillMiddle = 90;
+        private double energyGainValueSkillMiddle = 90;
         [SerializeField]
-        private float energyGainValueSkillBack = 90;
+        private double energyGainValueSkillBack = 90;
         [SerializeField]
-        private float energyStackValueDefeat = 200;//300f;
+        private double energyStackValueDefeat = 200;
         [SerializeField]
         private double energyStackRatioDamagedFront = 0.5F;//0.5f;
         [SerializeField]
         private double energyStackRatioDamagedMiddle = 0.5F;//0.75f;
         [SerializeField]
-        private double energyStackRationDamageBack = 0.5f;
+        private double energyStackRatioDamagedBack = 0.5f;
         /*[SerializeField]
         private MotionBlur motionBlur;
         [SerializeField]
@@ -209,6 +205,7 @@ namespace Elements.Battle
         private SoundManager soundManager = ManagerSingleton<SoundManager>.Instance;
         private DialogManager dialogManager = ManagerSingleton<DialogManager>.Instance;
         private LoadingManager loadingManager = ManagerSingleton<LoadingManager>.Instance;*/
+        public bool IsLabyrinth => tempData?.IsLabyrinthBattle == true;
         private TempData tempData;// = Singleton<EHPLBCOOOPK>.Instance;
         /*[SerializeField]
         private UIPanel skillExeScreen;*/
@@ -233,7 +230,7 @@ namespace Elements.Battle
         public const int MILI_DIGID = 1000;
         private const float RESULT_POS_DIFF_MIN = 0.1f;
         private bool timeUpWin;
-        private const int PERMILLE = 1000;
+        private const double PERMILLE = 1000d;
         private const float ALL_ACTION_DONE_MAX_COUNT = 10f;
         private const int VISUAL_CHANGE = 1;
         private const int STATE_ICON_NUM = 10;
@@ -254,6 +251,7 @@ namespace Elements.Battle
         //private StoryBattleData storyBattleDataPrefab;
         public bool isReleaseSlipDamageLogBarrier = true; // 0x501
 
+        public bool NewAllLogBarrierEnabled { get; private set; } = true;
         public long allLogBarrierStartValue = 10000000; 
         public long allLogBarrierEffectValue = 100000; // 0x4E8
         private bool forcePauseNoDialogUpdate;
@@ -266,19 +264,19 @@ namespace Elements.Battle
         //private CustomUIButton focusButton;
         //private List<EventDelegate> cacheEventDelegate;
 
-        public float EnergyGainValueSkillFront => energyGainValueSkillFront;
+        public double EnergyGainValieSkillFront => energyGainValueSkillFront;
 
-        public float EnergyGainValueSkillMiddle => energyGainValueSkillMiddle;
+        public double EnergyGainValieSkillMiddle => energyGainValueSkillMiddle;
 
-        public float EnergyGainValueSkillBack => energyGainValueSkillBack;
+        public double EnergyGainValieSkillBack => energyGainValueSkillBack;
 
-        public float EnergyStackValueDefeat => energyStackValueDefeat;
+        public double EnergyStackValueDefeat => energyStackValueDefeat;
 
         public double EnergyStackRatioDamagedFront => energyStackRatioDamagedFront;
 
         public double EnergyStackRatioDamagedMiddle => energyStackRatioDamagedMiddle;
 
-        public double EnergyStackRationDamageBack => energyStackRationDamageBack;
+        public double EnergyStackRatioDamagedBack => energyStackRatioDamagedBack;
 
         public float multiTargetEffectTime;
         public bool isShowMultiTarget;
@@ -299,7 +297,11 @@ namespace Elements.Battle
 
         //private SaveDataManager.eBattleMaxSpeed ELFKGBFMOIE { get; set; } = SaveDataManager.eBattleMaxSpeed.QUADRUPLE;
 
-        public bool IsReleasedKnightEnhance { get; set; }
+        public bool IsReleasedKnightEnhance
+        {
+            get => _IsReleasedKnightEnhance;
+            set => _IsReleasedKnightEnhance = value;
+        }
 
         private EnvironmentData unitEnvironment { get; set; }
 
@@ -313,9 +315,8 @@ namespace Elements.Battle
         private Dictionary<eStateIconType, AllUnitSealDamageCutData> enemyAllUnitSealDamageCutDataDic { get; set; } = new Dictionary<eStateIconType, AllUnitSealDamageCutData>();
 
 
-        public int FICLPNJNOEP { get; private set; } // CurrentEnemyPoint
-
-        //public SpBattleShieldEffect FICPCPIFKCD { get; set; }
+        public long CurrentEnemyPoint { get; private set; }
+        public SpBattleShieldEffect SpBattleShieldEffect { get; private set; }
 
         public List<int> NOMJJDDCBAN { get; private set; }
 
@@ -372,11 +373,61 @@ namespace Elements.Battle
 
         public int targetFrameCount { get; set; }
 
+        internal const int DefaultBattleTimeSeconds = 90;
+
+        // Mirror updateFrame's float countdown without running unit updates.
+        internal static int GetLastExecutableFrame(int seconds, int frameLimit)
+        {
+            float timeLeft = seconds;
+            int lastFrame = 0;
+            while (lastFrame < frameLimit && (timeLeft -= DeltaTime_60fps) > 0f)
+                lastFrame++;
+            return lastFrame;
+        }
+
         public int FameRate { get; private set; }
 
         // public float DeltaTime_60fps { get; private set; }
 
         public const float DeltaTime_60fps = 1 / 60f;
+
+        // Project the existing schedule only. Later cancels and new UBs cannot
+        // change rolls already used by an earlier hit.
+        internal struct AttackClock
+        {
+            private int frame;
+            private float actionTime;
+            private float blackoutElapsed;
+            private readonly float blackoutEnd;
+
+            internal AttackClock(BattleManager manager, int frame, float actionTime)
+            {
+                this.frame = frame;
+                this.actionTime = actionTime;
+                blackoutElapsed = manager?.blackoutTimeCounter ?? 0f;
+                blackoutEnd = manager?.isPauseTimeLimit == true ? float.PositiveInfinity
+                    : manager?.BlackOutUnitList?.Count > 0 ? manager.blackoutTime : 0f;
+            }
+
+            internal int Next(float scheduledTime)
+            {
+                // ExecActionWithDelayAndTarget increments time once on entry.
+                // Only a yield advances the battle clock. The current blackout
+                // ticks after SYSTEM coroutines, and ends strictly past its limit.
+                if (float.IsPositiveInfinity(blackoutEnd)) return frame;
+                actionTime += DeltaTime_60fps;
+                while (scheduledTime > actionTime)
+                {
+                    float next = actionTime + DeltaTime_60fps;
+                    if (next == actionTime) return int.MaxValue;
+                    actionTime = next;
+                    blackoutElapsed += DeltaTime_60fps;
+                    if (blackoutElapsed > blackoutEnd) frame++;
+                }
+                return frame;
+            }
+        }
+
         public bool GetIsPlayCutin() => IsPlayCutin;
 
         public HashSet<long> activeActionIds { get; private set; }
@@ -1390,6 +1441,9 @@ namespace Elements.Battle
             effectUpdateList.Remove(FJOPFIJMADE);
         }
 
+#if ENABLE_THREADING
+        [ThreadStatic]
+#endif
         public static Action<RandomData> OnCallRandom;        
 
         //public static float Random(float Min, float Max) => (float)BattleManager.Random((int)((double)Min * 1000.0), (int)((double)Max * 1000.0)) / 1000f;
@@ -1402,12 +1456,34 @@ namespace Elements.Battle
         public static int Random(int Min, int Max, ref RandomData data)
         {
             if (Max == Min) return Min;
-            int result = UnityEngine.Random.Range(Min, Max);
-            //System.IO.File.AppendAllText("D:\\rnd.log", $"({BattleHeaderController.CurrentFrameCount})rnd is {result}, stack:\n{new StackTrace()}\n");
-            data.randomResult = result;
-            data.id = randomCounter++;
+            int result = DrawRandom(Min, Max, ref data);
             OnCallRandom?.Invoke(data);
             return result;
+        }
+
+        private static int DrawRandom(int Min, int Max, ref RandomData data)
+        {
+            int result = UnityEngine.Random.Range(Min, Max);
+            data.randomResult = result;
+            data.id = randomCounter++;
+            return result;
+        }
+
+        // Defer publication until the decision is known, without drawing again.
+        internal static float DrawRoll(ref RandomData data) => DrawRandom(0, 1000, ref data) / 1000f;
+
+        internal static void RecordHit(RandomData data, bool hit, string reason)
+        {
+            data.hitResult = hit;
+            data.hitReason = reason;
+            OnCallRandom?.Invoke(data);
+        }
+
+        internal static void RecordCritical(RandomData data, bool critical, int segment)
+        {
+            data.criticalResult = critical;
+            data.criticalSegment = segment;
+            OnCallRandom?.Invoke(data);
         }
 
         public static int HeldRandom(int Min, int Max)
@@ -1686,8 +1762,8 @@ namespace Elements.Battle
 
         private void setupEnemyProcess()
         {
-            if (EnemyList.FindIndex(JNOIHMMFADD => JNOIHMMFADD.BossSortIsBack) != -1)
-                HasBoss = true;
+            // Only a rear boss in the current wave reserves MAIN_POS_1.
+            HasBoss = EnemyList.Exists(enemy => enemy.BossSortIsBack);
             for (int index = 0; index < EnemyList.Count; ++index)
             {
                 UnitCtrl DAFOBMOGLKA = EnemyList[index];
@@ -1877,7 +1953,7 @@ namespace Elements.Battle
                         if (unitCtrl.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                             unitCtrl.CutInFrameSet.ServerCutInFrame = -3;
                         else
-                            unitCtrl.SetState(UnitCtrl.ActionState.SKILL_1);
+                            unitCtrl.SetState(UnitCtrl.ActionState.UNION_BURST);
                         isDamageNumHiddenBySkillScreen = false;
                     }
                     if (unitCtrl.CutInFrameSet.ServerCutInFrame == -3)
@@ -1923,7 +1999,7 @@ namespace Elements.Battle
                             OnBlackOutEnd(enemy);
                         }
                         else
-                            enemy.SetState(UnitCtrl.ActionState.SKILL_1);
+                            enemy.SetState(UnitCtrl.ActionState.UNION_BURST);
                     }
                     if (enemy.CutInFrameSet.ServerCutInFrame == -3)
                     {
@@ -2192,20 +2268,20 @@ namespace Elements.Battle
 
         //public void OffSkillExeScreen() => this.skillExeScreen.SetActive(false);
 
-        public int MCLFFJEFMIF { get; set; }
+        public int FieldIndex { get; set; }
 
-        public void ExecField(AbnormalStateDataBase PFDAEFDOBIP, int OJHBHHCOAGK)
+        public void ExecField(AbnormalStateDataBase _fieldData, int _actionId)
         {
-            PFDAEFDOBIP.Cache();
-            if (FieldDataDictionary.ContainsKey(OJHBHHCOAGK))
-                FieldDataDictionary[OJHBHHCOAGK].Add(PFDAEFDOBIP);
+            _fieldData.Cache();
+            if (FieldDataDictionary.ContainsKey(_actionId))
+                FieldDataDictionary[_actionId].Add(_fieldData);
             else
-                FieldDataDictionary.Add(OJHBHHCOAGK, new List<AbnormalStateDataBase>
+                FieldDataDictionary.Add(_actionId, new List<AbnormalStateDataBase>
                 {
-          PFDAEFDOBIP
+          _fieldData
         });
-            PFDAEFDOBIP.AllTargetList = PFDAEFDOBIP.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
-            PFDAEFDOBIP.StartField();
+            _fieldData.AllTargetList = _fieldData.FieldTargetType == eFieldTargetType.ENEMY ? EnemyList : UnitList;
+            _fieldData.StartField();
         }
 
         // RVA: 0x2FE0F04 Offset: 0x2FE0F04 VA: 0x2FE0F04 Slot: 328
@@ -2288,12 +2364,15 @@ namespace Elements.Battle
             ? enemyEnvironment 
             : unitEnvironment;
 
-            if (currentEnv != null && currentEnv.EnvironmentType == env.EnvironmentType)
+            if (currentEnv != null && currentEnv.Enable)
             {
-                currentEnv.ResetTimer();
-                return;
+                if (currentEnv.EnvironmentType == env.EnvironmentType)
+                {
+                    currentEnv.ResetTimer();
+                    return;
+                }
+                currentEnv.StopEnvironmentImmediately();
             }
-            currentEnv?.StopEnvironmentImmediately();
 
             if (isEnemySide) enemyEnvironment = env;
             else             unitEnvironment  = env;
@@ -2481,7 +2560,11 @@ namespace Elements.Battle
                 HBDACBKGHIK = null;
             }
             ChargeSkillTurn = eChargeSkillTurn.NONE;
-            //this.showTotalDamage();
+            if (!skipping)
+            {
+                for (int i = 0; i < BlackOutUnitList.Count; ++i)
+                    BlackOutUnitList[i].ShowLifeStealNum();
+            }
             Action<IEnumerable<UnitCtrl>> action = list =>
             {
                 foreach (var unitCtrl in list)
@@ -2526,7 +2609,7 @@ namespace Elements.Battle
             if (FNHGFDNICFG.ConsumeEnergy() == eConsumeResult.FAILED || GameState != eBattleGameState.PLAY)
                 FNHGFDNICFG.CutInFrameSet.ServerCutInFrame = -3;
             else
-                FNHGFDNICFG.SetState(UnitCtrl.ActionState.SKILL_1);
+                FNHGFDNICFG.SetState(UnitCtrl.ActionState.UNION_BURST);
             isDamageNumHiddenBySkillScreen = false;
             IsPlayCutin = false;
             if (MOBKHPNMEDM)
@@ -2761,8 +2844,6 @@ namespace Elements.Battle
         /*private void showTotalDamage()
         {
             int num = 0;
-            for (int index = 0; index < this.BlackOutUnitList.Count; ++index)
-                this.BlackOutUnitList[index].ShowLifeStealNum();
             for (int index1 = 0; index1 < this.BlackoutUnitTargetList.Count; ++index1)
             {
                 UnitCtrl unitCtrl = this.BlackoutUnitTargetList[index1];
@@ -3990,6 +4071,7 @@ namespace Elements.Battle
             battleEffectPool = new BattleEffectPool();
             battleCameraEffect = new BattleCameraEffect(this);
             battleTimeScale = new BattleSpeedManager(this);
+            EnergyRecoveryRateMax = MainManager.Instance.MaxTPUpValue;
             NOMJJDDCBAN = new List<int>();
             // this.battleManagerNode.AddInstance((object)this);
             //this.battleManagerNode.AddInstance((object)this.battleLog);
@@ -4005,13 +4087,13 @@ namespace Elements.Battle
             // if (Singleton<UserData>.Instance.InitSettingParameter.BattleLogType != null)
             //     this.BattleLogEnable = this.battleLog.GetLogEnable(Singleton<UserData>.Instance.InitSettingParameter.BattleLogType);
             //this.BattleCategory = this.tempData.PHDACAOAOMA.CLCOKFOINCL;
-            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio();
 
             BattleCategory = eBattleCategory.ARENA;//设定战斗系统为JJC
                                                         //this.battleProcessor = this.createBattleProcessor(PPNELKAAIKP);
                                                         //this.battleEffectPool.BACHGMADMKC = this.battleProcessor.GetForceNormalSD();
                                                         //this.FICLPNJNOEP = this.battleProcessor.GetEnemyPoint();
                                                         // this.currentWaveOffset = this.battleProcessor.GetCurrentWaveOffset();
+            NewAllLogBarrierEnabled = MainManager.Instance.databaseCache.newAllLogBarrierEnabled ?? true;
             battleTimeScale.SetBaseTimeScale(1f);
             UnitList = new List<UnitCtrl>();
 #if ENABLE_THREADING
@@ -4565,6 +4647,8 @@ namespace Elements.Battle
 
         private void ResetPerBattleTransientState()
         {
+            // Unit initialization emits TP events before the battle clock starts.
+            RestFrameCount();
             UnitCtrl.ResetGlobalOperationPoint();
             battleResult = eBattleResult.INVALID_VALUE;
             playerAllDead = false;
@@ -4585,6 +4669,10 @@ namespace Elements.Battle
             isDamageNumHiddenBySkillScreen = false;
             allUnitsFadeOutDone = false;
             idleonlyDone = false;
+            // Player creation reads GetRespawnPos before checkBossBattle runs.
+            BossUnit = null;
+            IsBossBattle = false;
+            HasBoss = false;
             // A reused worker must not carry an unfinished multipart boss into this battle.
             CountIsNotPartsBossReady = 0;
             deltaTimeAccumulated = 0.0f;
@@ -4798,6 +4886,8 @@ namespace Elements.Battle
             allStandByDone = false;
             BattleManager battleManager = this;
             tempData = gameCtrl.tempData;
+            InitializeAbsorber(tempData);
+            DodgeTPRecoverRatio = MainManager.Instance.GetDodgeTPRecoveryRatio(tempData);
             skipping = tempData.skipping;
 #if UNITY_5_3_OR_NEWER
             // 资源准备放到线程池上并发跑，主线程只轮询进度：不会再把整个战斗启动卡住。
@@ -5037,7 +5127,7 @@ namespace Elements.Battle
                 scale = (battleManager.resourceManager.LoadResourceImmediately(eResourceId.SPINE_MIDDLEGROUND_SCALE, (long) battleBackground) as SpineGroundScale).Scale
               }.coroutineStartProcessb__16));
             }*/
-            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime?? 90;// battleManager.tempData.PHDACAOAOMA.CAMIPEAOGNI;
+            battleManager.BattleLeftTime = MyGameCtrl.Instance.tempData?.SettingData?.limitTime ?? DefaultBattleTimeSeconds;
             // ISSUE: explicit non-virtual call
             BattleHeaderController.Instance.SetRestTime(battleManager.BattleLeftTime);
             battleManager.initializePassiveSkill();
@@ -5312,7 +5402,7 @@ namespace Elements.Battle
                 int up = Math.Min(st.Length, battleManager.UnitList.Count);
                 for (int i = 0; i < up; i++)
                 {
-                    battleManager.UnitList[i].energy = EnergyPrecision.Normalize(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
+                    battleManager.UnitList[i].energy = Elements.BattleUtil.ClampEnergy(UnitDefine.MAX_ENERGY * st[i], UnitDefine.MAX_ENERGY);
 #if UNITY_5_3_OR_NEWER
                     battleManager.UnitList[i].unitUI.SetTP(battleManager.UnitList[i].EnegryAmount);
 #endif
@@ -5433,9 +5523,9 @@ namespace Elements.Battle
         new Dictionary<eParamType, PassiveActionValue>(new eParamType_DictComparer()),
         new Dictionary<eParamType, PassiveActionValue>(new eParamType_DictComparer())
             };
-            int num = 0;
-            for (int count = tempData.AllUnitParameters.Count; num < count; ++num)
-                InitializePassiveSkillUnitList(tempData.AllUnitParameters[num], ePassiveInitType.ALL_BY_ENEMY, num);
+            // 计算器只有一波敌人。
+            InitializePassiveSkillUnitList(tempData.EnemyParameters, ePassiveInitType.ALL_BY_ENEMY, 0);
+            InitializePassiveSkillUnitList(tempData.PlayerParameters, ePassiveInitType.ALL_BY_UNIT, 0);
         }
 
         public void InitializePassiveSkillUnitList(
@@ -5786,7 +5876,7 @@ namespace Elements.Battle
             {
                 if (!unit.IsDead && !unit.IdleOnly)
                 {
-                    unit.execPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
+                    unit.ExecPassiveSeal(PassiveSealAction.ePassiveTiming.TEAM_UB);
                 }
             }
         }
@@ -5843,11 +5933,36 @@ namespace Elements.Battle
             }
         }
 
-        public long KIHOGJBONDH { get; set; }
+        public long AbsorberValue { get; set; }
+        private hatsune_special_battle specialBattle;
 
-        //public int GetPurposeCount() => this.battleProcessor.GetPurposeCount();
+        // UB readiness reads the wave purpose, but only ABSORBER uses the calculator's point counter.
+        public long GetPurposeCount() => GetPurpose() == eSpecialBattlePurpose.ABSORBER ? specialBattle.purpose_count : 0;
+        public eSpecialBattlePurpose GetPurpose() => specialBattle == null
+            ? eSpecialBattlePurpose.INVALID_VALUE : (eSpecialBattlePurpose)specialBattle.purpose_type;
 
-        //public eHatsuneSpecialPurpose GetPurpose() => this.battleProcessor.GetPurpose();
+        private void InitializeAbsorber(TempData data)
+        {
+            CurrentEnemyPoint = 0L;
+            AbsorberValue = 0L;
+            SpBattleShieldEffect = null;
+            specialBattle = null;
+            MainManager.Instance.databaseCache.HatsuneSpecialBattleDic?.TryGetValue(data.waveGroupId, out specialBattle);
+            if (data.ShieldEffectList != null && data.ShieldEffectList.Count > 0)
+                AttachShield(BossUnit, data.ShieldEffectList);
+        }
+
+        internal void AttachShield(UnitCtrl source, List<SpBattleShieldEffect.ShieldEffectData> stages)
+        {
+            if (GetPurpose() != eSpecialBattlePurpose.ABSORBER || CurrentEnemyPoint >= GetPurposeCount())
+                return;
+
+            // The prefab may be shared by simultaneous server battles.
+            var host = gameObject ?? new GameObject();
+            SpBattleShieldEffect = host.GetComponent<SpBattleShieldEffect>() ?? host.AddComponent<SpBattleShieldEffect>();
+            SpBattleShieldEffect.Initialize(this, stages);
+            SpBattleShieldEffect.SetEnemyPoint(CurrentEnemyPoint, source, true, (float)GetPurposeCount());
+        }
 
         /*public void InstantiatePointCounter(
           Transform JOMMBAJFOFM,
@@ -5880,36 +5995,16 @@ namespace Elements.Battle
           ref int MAEOBJJBBBK,
           ref int PIKPGKDJBDO) => this.battleProcessor.SetDamageGoldModeMaxHpAttackNum(ref HFFGLNMNFKH, ref KLFEGBADIOE, ref BLAFDFNAEEC, ref MAEOBJJBBBK, ref PIKPGKDJBDO);
          */
-        public void SubstructEnemyPoint(long PBAANIPPIGL)
+        public void SubstructEnemyPoint(long _point)
         {
-            /*this.FICLPNJNOEP += PBAANIPPIGL;
-            int purposeCount = this.GetPurposeCount();
-            this.FICLPNJNOEP = Mathf.Min(purposeCount, this.FICLPNJNOEP);
-            BattleHeaderController..Instance.SetEnemyPoint(this.FICLPNJNOEP);
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.SetEnemyPoint(this.FICLPNJNOEP, this.BossUnit, false, (float)this.GetPurposeCount());
-            if (this.FICLPNJNOEP < purposeCount || this.battleResult == eBattleResult.WIN)
+            CurrentEnemyPoint = unchecked(CurrentEnemyPoint + _point);
+            long purposeCount = GetPurposeCount();
+            CurrentEnemyPoint = Math.Min(purposeCount, CurrentEnemyPoint);
+            SpBattleShieldEffect?.SetEnemyPoint(CurrentEnemyPoint, BossUnit, false, (float)GetPurposeCount());
+            if (CurrentEnemyPoint < purposeCount || battleResult == eBattleResult.WIN)
                 return;
-            bool flag = this.GetPurpose() == eHatsuneSpecialPurpose.ABSORBER;
-            if (flag && this.KIHOGJBONDH == 0)
-                return;
-            if ((UnityEngine.Object)this.FICPCPIFKCD != (UnityEngine.Object)null)
-                this.FICPCPIFKCD.PlayBreak(this.BossUnit);
-            if (flag)
-            {
-                this.BossUnit.AuraEffectList.Remove((SkillEffectCtrl)this.FICPCPIFKCD);
-                this.KIHOGJBONDH = 0;
-            }
-            else
-            {
-                for (int index = 0; index < this.EnemyList.Count; ++index)
-                    this.EnemyList[index].IdleOnly = true;
-                for (int index = 0; index < this.UnitList.Count; ++index)
-                    this.UnitList[index].IdleOnly = true;
-                this.isPauseTimeLimit = true;
-                this.battleResult = eBattleResult.WIN;
-                this.AppendCoroutine(this.waitAndFinishBattle(), ePauseType.SYSTEM);
-            }*/
+            if (GetPurpose() == eSpecialBattlePurpose.ABSORBER && AbsorberValue != 0L)
+                AbsorberValue = 0L;
         }
 
         /*private IEnumerator waitAndFinishBattle()
@@ -6228,31 +6323,25 @@ namespace Elements.Battle
                 }
                 else
                 {
-                    //parameter = UnitUtility.CreateSummonUnitParameter(this._summonData.Owner.UnitParameter, this._summonData.SummonId, this._summonData.Skill.Level, this._summonData.ConsiderEquipmentAndBonus, this._summonData.Owner.MainSkill1Evolved);
                     PCRCaculator.UnitData ownerData = _summonData.Owner.unitData;
-                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,ownerData.rarity,ownerData.rank);
+                    var summonSkill = UnitUtility.searchSummonSkill(_summonData.Owner.UnitParameter, ownerData)
+                        .Find(skill => skill.SummonTargetUnitId == _summonData.SummonId);
+                    unitData_my = new PCRCaculator.UnitData(_summonData.SummonId, _summonData.Skill.Level,
+                        ownerData.rarity, summonSkill?.PromotionLevel ?? ownerData.rank);
                     unitData_my.uniqueEqLv = ownerData.uniqueEqLv;
                     unitData_my.uniqueEq2Lv = ownerData.uniqueEq2Lv;
-                    parameter = TempData.CreateUnitParameter(unitData_my);
+                    parameter = TempData.CreateSummonUnitParameter(unitData_my, _summonData.ConsiderEquipmentAndBonus,
+                        _summonData.Owner.MainSkill1EvolutionType != SkillDefine.eSkillEvolutionType.NORMAL);
                 }
                 bool flag = (_summonData.SummonSide == SummonAction.eSummonSide.OURS) ? _summonData.Owner.IsOther : !_summonData.Owner.IsOther;
 
-                // TODO enemy & unit enhance info 
-                // may be ex+
-
                 var teamEnhance = flag
                     ? MyGameCtrl.Instance.EnemyTeamEnhanceForCurrentBattle
-                    : MainManager.Instance.TeamEnhanceData;
-                unitCtrl.Initialize(parameter,unitData_my, teamEnhance, flag, true, false,
+                    : MyGameCtrl.Instance.PlayerTeamEnhanceForCurrentBattle;
+                var extra = new ExtraEnhanceParameterContainer(teamEnhance,
+                    !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null);
+                unitCtrl.Initialize(parameter, flag, true, false, extra, unitData_my,
                     _summonData.ConsiderEquipmentAndBonus ? MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetBonusData(_summonData.Owner.unitData) : null,
-                    _summonData.ConsiderEquipmentAndBonus ? (
-                        MainManager.Instance.PlayerSetting.exDivisionFixed ?
-                        MainManager.Instance.UnitRarityDic[_summonData.Owner.unitData.PrefabId].GetEXSkillValue(unitData_my) :
-                        new BaseData()
-                        // MainManager.Instance.UnitRarityDic[_summonData.Owner.UnitId].GetEXSkillValueNoEv(unitData_my)
-                    ) : null,
-                    labyrinthEnhanceParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthEnhanceParameter : null,
-                    labyrinthRelicPassiveParameter: !flag ? MyGameCtrl.Instance.tempData.LabyrinthRelicPassiveParameter : null,
                     summonType: _summonData.SummonType);
             _this.semanubmanager.ObserveEnemyUnit(unitCtrl);
                 if (!flag)
@@ -6490,12 +6579,14 @@ namespace Elements.Battle
             RUNNING,
             STOP_PULSE,
         }
+        public int EnergyRecoveryRateMax { get; private set; } = -1;
+
         public double DodgeTPRecoverRatio
         {
             get;
             private set;
         }
-        public float FNHFJLAENPF => DeltaTime_60fps;
+        public float DeltaTime => DeltaTime_60fps;
 
         public bool PositionChanged(int cacheKey)
         {

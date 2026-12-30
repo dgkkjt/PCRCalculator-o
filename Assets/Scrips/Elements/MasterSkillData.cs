@@ -1,10 +1,4 @@
-﻿// Decompiled with JetBrains decompiler
-// Type: Elements.MasterSkillData
-// Assembly: Assembly-CSharp, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-// MVID: 81CDCA9F-D99D-4BB7-B092-3FE4B4616CF6
-// Assembly location: D:\PCRCalculator\解包数据\逆向dll\Assembly-CSharp.dll
-
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 using PCRCaculator;
 //using LitJson;
@@ -14,7 +8,7 @@ namespace Elements
 {
     public class MasterSkillData : AbstractMasterData
     {
-        public const string TABLE_NAME = "skill_data";
+        public const string TABLE_NAME = "v1_34f8b61469da2780301bcc1107f3f2f1ea341b55e898cc5b195e75e2c104d37f";
         //private MasterSkillDatabase _db;
         private Dictionary<int, SkillData> _lazyPrimaryKeyDictionary = new Dictionary<int, SkillData>();
 
